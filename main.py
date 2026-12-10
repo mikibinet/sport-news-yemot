@@ -21,9 +21,12 @@ import unicodedata
 import tempfile
 from urllib.parse import urlparse, urlsplit, urlunsplit, urljoin, parse_qsl, urlencode
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from gtts import gTTS
+from gtts.tts import gTTSError
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s | %(levelname)-7s | %(message)s', datefmt='%H:%M:%S', stream=sys.stdout)
 logger = logging.getLogger(__name__)
@@ -99,6 +102,10 @@ FEED_TIMEOUT = (6, 12)
 FEED_ERROR_LOG_INTERVAL = 600
 
 SPEECH_SPEED = 1.3529
+TTS_REQUEST_GAP_SECONDS = 0.6
+TTS_INITIAL_PAUSE_SECONDS = 300
+TTS_MAX_BACKOFF_SECONDS = 1800
+_last_tts_request_at = 0.0
 LINE_PAUSE_SECONDS = 0.35
 
 HEADERS = {
@@ -632,6 +639,51 @@ def ensure_silence_file(silence_path, duration=LINE_PAUSE_SECONDS):
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("FFmpeg timed out while creating silence file") from exc
 
+class TTSRateLimited(RuntimeError):
+    def __init__(self, retry_after):
+        super().__init__("Google gTTS returned HTTP 429")
+        self.retry_after = retry_after
+
+
+def _tts_retry_after(response):
+    value = response.headers.get("Retry-After", "").strip()
+    if value.isascii() and value.isdigit() and len(value) <= 12:
+        return int(value)
+    if value:
+        try:
+            return max(0, int(parsedate_to_datetime(value).timestamp() - time.time()) + 1)
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return 0
+
+
+@lru_cache(maxsize=96)
+def _fetch_speech_mp3(text):
+    global _last_tts_request_at
+    tts = gTTS(text=text, lang="iw", timeout=(10, 60))
+    stream = iter(tts.stream())
+    audio = bytearray()
+    while True:
+        remaining = _last_tts_request_at + TTS_REQUEST_GAP_SECONDS - time.monotonic()
+        if remaining > 0:
+            time.sleep(remaining)
+        try:
+            chunk = next(stream)
+        except StopIteration:
+            break
+        except gTTSError as exc:
+            _last_tts_request_at = time.monotonic()
+            response = exc.rsp
+            if response is not None and response.status_code == 429:
+                raise TTSRateLimited(_tts_retry_after(response)) from exc
+            raise
+        _last_tts_request_at = time.monotonic()
+        audio.extend(chunk)
+    if not audio:
+        raise RuntimeError("Google gTTS returned no audio data")
+    return bytes(audio)
+
+
 def generate_structured_audio(text, output_file):
     text = clean_for_tts(text)
     if not text: return False
@@ -662,9 +714,10 @@ def generate_structured_audio(text, output_file):
             if not chunk.strip(): continue
             seg_file = f"temp_seg_{os.getpid()}_{seg_idx}.mp3"
             seg_idx += 1
-            tts = gTTS(text=chunk, lang="iw", timeout=(10, 60))
-            tts.save(seg_file)
+            audio = _fetch_speech_mp3(chunk)
             temp_files.append(seg_file)
+            with open(seg_file, "wb") as handle:
+                handle.write(audio)
             concat_entries.append(seg_file)
             if i < len(chunks) - 1:
                 concat_entries.append(silence_file)
@@ -1678,13 +1731,15 @@ async def scanner_loop(state, state_lock, feed_configs):
 async def choose_next_work(state, state_lock):
     """FIFO רגיל; ניסיונות חוזרים משתלבים בתור באופן הוגן ולא תוקעים כתבות חדשות."""
     async with state_lock:
+        now = int(time.time())
+        if state.get("tts_resume_epoch", 0) > now:
+            return None, len(state.get("queue", [])), False
         if state.get("in_flight") is not None:
             active = copy.deepcopy(state["in_flight"])
             return active, len(state.get("queue", [])), bool(active.get("is_retry", False))
 
         queue = state.setdefault("queue", [])
         retry_queue = state.setdefault("retry_queue", [])
-        now = int(time.time())
         due_indices = [
             index for index, item in enumerate(retry_queue)
             if int(item.get("retry_after_epoch", 0) or 0) <= now
@@ -1721,6 +1776,14 @@ async def choose_next_work(state, state_lock):
         return copy.deepcopy(item), len(queue), is_retry
 
 
+def _record_tts_pause(state, error, now):
+    consecutive = state.get("tts_rate_limit_count", 0) + 1
+    backoff = min(TTS_MAX_BACKOFF_SECONDS, TTS_INITIAL_PAUSE_SECONDS * 2 ** min(consecutive - 1, 3))
+    delay = max(backoff, error.retry_after)
+    state.update(tts_rate_limit_count=consecutive, tts_resume_epoch=now + delay)
+    return delay
+
+
 async def worker_loop(state, state_lock):
     """עובד יחיד: כתבה אחת בכל פעם; כישלון עובר לניסיון חוזר מתוזמן ולא תוקע את כל התור."""
     while True:
@@ -1746,6 +1809,9 @@ async def worker_loop(state, state_lock):
                 active = state.get("in_flight")
                 if active and active.get("guid") == guid:
                     state["in_flight"] = None
+                if process_result in ("uploaded", "dry_run"):
+                    state.pop("tts_rate_limit_count", None)
+                    state.pop("tts_resume_epoch", None)
                 if is_retry:
                     state["processed_since_retry"] = 0
                 else:
@@ -1760,13 +1826,16 @@ async def worker_loop(state, state_lock):
 
         except Exception as e:
             async with state_lock:
+                now = int(time.time())
+                tts_delay = _record_tts_pause(state, e, now) if isinstance(e, TTSRateLimited) else 0
                 active = state.get("in_flight")
                 if active is not None:
                     active = copy.deepcopy(active)
                     active["attempts"] = int(active.get("attempts", 0)) + 1
                     attempts = active["attempts"]
                     delay = min(RETRY_MAX_SECONDS, RETRY_INITIAL_SECONDS * (2 ** min(attempts - 1, 5)))
-                    active["retry_after_epoch"] = int(time.time()) + delay
+                    delay = max(delay, tts_delay)
+                    active["retry_after_epoch"] = now + delay
                     active["last_error"] = str(e)[:500]
                     active["is_retry"] = False
                     state.setdefault("retry_queue", []).append(active)
@@ -1780,11 +1849,18 @@ async def worker_loop(state, state_lock):
                     feed_name = "unknown"
                     title = ""
 
-            logger.error(
-                f"❌ Processing failed [{feed_name}] (attempt {attempts}); "
-                f"saved for retry in {delay}s. The main queue will continue. "
-                f"{title} | {e}"
-            )
+            if tts_delay:
+                logger.warning(
+                    "Google gTTS returned HTTP 429. Pausing speech for %ss across all sources. "
+                    "Feed scanning continues; [%s] is queued for retry.",
+                    tts_delay, feed_name,
+                )
+            else:
+                logger.error(
+                    f"❌ Processing failed [{feed_name}] (attempt {attempts}); "
+                    f"saved for retry in {delay}s. The main queue will continue. "
+                    f"{title} | {e}"
+                )
             await asyncio.sleep(1)
 
 

@@ -187,7 +187,7 @@ def run_bot():
     while True:
         try:
             logger.info("Starting main.py worker process (unbuffered logging)...")
-            process = subprocess.Popen([sys.executable, "-u", "main.py"], env=env)
+            process = subprocess.Popen([sys.executable, "-u", "main.py", "--worker"], env=env)
             with worker_lock:
                 worker_process = process
                 worker_info.update({
@@ -214,9 +214,13 @@ def run_bot():
         time.sleep(10)
 
 
-if __name__ == "__main__":
+def run_web_service():
     logger.info("Starting sport-news-yemot health server.")
     threading.Thread(target=run_bot, name="bot-supervisor", daemon=True).start()
     port = int(os.environ.get("PORT", "10000"))
     logger.info("Health server starting on 0.0.0.0:%s (Waitress).", port)
     serve(app, host="0.0.0.0", port=port, threads=4)
+
+
+if __name__ == "__main__":
+    run_web_service()

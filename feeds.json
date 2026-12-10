@@ -43,7 +43,8 @@
     {
       "name": "israel_sport",
       "display_name": "ישראל ספורט",
-      "url": "",
+      "url": "https://isport.co.il/feed/",
+      "wordpress_posts_url": "https://isport.co.il/wp-json/wp/v2/posts?per_page=10&_fields=id,link,title,excerpt,date_gmt",
       "scrape_urls": [
         "https://isport.co.il/",
         "https://www.isport.co.il/"

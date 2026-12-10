@@ -1,4 +1,4 @@
-from array import array
+﻿from array import array
 import wave
 import os
 import re
@@ -27,9 +27,41 @@ from gtts import gTTS
 logging.basicConfig(level=logging.INFO, format='%(asctime)s | %(levelname)-7s | %(message)s', datefmt='%H:%M:%S', stream=sys.stdout)
 logger = logging.getLogger(__name__)
 
-YEMOT_PHONE = os.environ.get("YEMOT_PHONE", "")
-YEMOT_PASS = os.environ.get("YEMOT_PASS", "")
-YEMOT_TOKEN = f"{YEMOT_PHONE}:{YEMOT_PASS}" if YEMOT_PHONE and YEMOT_PASS else ""
+YEMOT_PHONE = os.environ.get("YEMOT_PHONE", "").strip()
+YEMOT_PASS = os.environ.get("YEMOT_PASS", "").strip()
+YEMOT_STATIC_TOKEN = os.environ.get("YEMOT_TOKEN", "").strip()
+YEMOT_TOKEN = YEMOT_STATIC_TOKEN or (f"{YEMOT_PHONE}:{YEMOT_PASS}" if YEMOT_PHONE and YEMOT_PASS else "")
+_CACHED_YEMOT_TOKEN = YEMOT_STATIC_TOKEN
+_LAST_LOGIN_FAIL_AT = 0.0
+
+def get_yemot_token(force_refresh=False):
+    global _CACHED_YEMOT_TOKEN, _LAST_LOGIN_FAIL_AT
+    if YEMOT_STATIC_TOKEN:
+        return YEMOT_STATIC_TOKEN
+    if not YEMOT_PHONE or not YEMOT_PASS:
+        return ""
+    if _CACHED_YEMOT_TOKEN and not force_refresh:
+        return _CACHED_YEMOT_TOKEN
+    # הגנה מפני נעילת חשבון: אם נכשלה התחברות, ממתינים לפחות 5 דקות לפני ניסיון נוסף
+    if time.time() - _LAST_LOGIN_FAIL_AT < 300:
+        raise RuntimeError("Yemot login cooldown active (waiting 5m after failed login to prevent account lock)")
+    try:
+        r = requests.get(
+            "https://www.call2all.co.il/ym/api/Login",
+            params={"username": YEMOT_PHONE, "password": YEMOT_PASS},
+            timeout=(8, 20),
+        )
+        r.raise_for_status()
+        data = r.json()
+        if data.get("responseStatus") == "OK" and data.get("token"):
+            _CACHED_YEMOT_TOKEN = data["token"]
+            logger.info("Yemot Login API succeeded; session token cached.")
+            return _CACHED_YEMOT_TOKEN
+        _LAST_LOGIN_FAIL_AT = time.time()
+        raise RuntimeError(f"Yemot Login API failed: {data}")
+    except Exception as e:
+        _LAST_LOGIN_FAIL_AT = time.time()
+        raise
 
 # אפשר להגדיר ב-Render STATE_DIR=/var/data כאשר מחובר Persistent Disk.
 # ללא משתנה כזה הקבצים נשמרים בתיקיית הפרויקט, כפי שהיה עד עכשיו.
@@ -373,7 +405,7 @@ def cleanup_yemot_folder(yemot_path):
     try:
         r = requests.get(
             YEMOT_LIST_URL,
-            params={"token": YEMOT_TOKEN, "path": yemot_path},
+            params={"token": get_yemot_token(), "path": yemot_path},
             timeout=(8, 30),
         )
         r.raise_for_status()
@@ -395,7 +427,7 @@ def cleanup_yemot_folder(yemot_path):
             for fname in audio_files[:to_delete]:
                 result = requests.get(
                     YEMOT_DEL_URL,
-                    params={"token": YEMOT_TOKEN, "path": f"{yemot_path}{fname}"},
+                    params={"token": get_yemot_token(), "path": f"{yemot_path}{fname}"},
                     timeout=(8, 30),
                 )
                 result.raise_for_status()
@@ -408,10 +440,14 @@ def upload_to_yemot(file_path, yemot_path):
     cleanup_yemot_folder(yemot_path)
     with open(file_path, "rb") as f:
         files = {"file": (os.path.basename(file_path), f, "audio/wav")}
-        params = {"token": YEMOT_TOKEN, "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
+        params = {"token": get_yemot_token(), "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
         r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
         r.raise_for_status()
-        return r.json()
+        res = r.json()
+        if res.get("responseStatus") != "OK" and not YEMOT_STATIC_TOKEN:
+            global _CACHED_YEMOT_TOKEN
+            _CACHED_YEMOT_TOKEN = ""
+        return res
 
 def normalize_feed_entry(entry, index):
     """שומר את שדות ה-RSS הדרושים להמשך עיבוד בפורמט JSON פשוט."""
@@ -1464,3 +1500,4 @@ async def main_loop():
 
 if __name__ == "__main__":
     asyncio.run(main_loop())
+

@@ -1,4 +1,5 @@
 from array import array
+import argparse
 import wave
 import os
 import re
@@ -97,6 +98,17 @@ HEADERS = {
     'Accept-Language': 'he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7',
     'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*'
 }
+
+ISRAEL_SPORT_HOSTS = {"isport.co.il", "www.isport.co.il"}
+
+
+def publisher_headers(url, accept):
+    # Israel Sport rejects the shared browser headers. Use Requests' user agent
+    # and ask for the content type expected by each endpoint.
+    if urlsplit(url).hostname in ISRAEL_SPORT_HOSTS:
+        return {"Accept": accept}
+    return HEADERS
+
 
 CORE_ACRONYMS = {
     'רה"מ': "ראש הממשלה", 'רמטכ"ל': "ראש המטה הכללי", 'שב"כ': "שירות הביטחון הכללי",
@@ -324,7 +336,30 @@ def _clean_html_text(value):
     return " ".join(soup.get_text(" ", strip=True).split())
 
 
-def fetch_full_article(url, fallback_summary=""):
+def _israel_sport_article(url, source_id):
+    source = urlsplit(source_id)
+    if source.hostname not in ISRAEL_SPORT_HOSTS:
+        return None
+    post_id = dict(parse_qsl(source.query)).get("p", "")
+    if not re.fullmatch(r"[0-9]{1,12}", post_id):
+        return None
+    endpoint = f"https://isport.co.il/wp-json/wp/v2/posts/{post_id}?_fields=link,content"
+    response = requests.get(endpoint, headers=publisher_headers(endpoint, "application/json, */*"),
+                            timeout=FEED_TIMEOUT)
+    response.raise_for_status()
+    post = response.json()
+    if canonical_article_url(post.get("link")) != canonical_article_url(url):
+        return None
+    content = post["content"]
+    if content.get("protected"):
+        return None
+    soup = BeautifulSoup(content.get("rendered", ""), "html.parser")
+    paragraphs = [node.get_text(" ", strip=True) for node in soup.find_all("p") if not node.find_parent("figure")]
+    body = "\n".join(paragraph for paragraph in paragraphs if paragraph)
+    return body or None
+
+
+def fetch_full_article(url, fallback_summary="", source_id=""):
     """מנסה לקרוא את הכתבה ישירות מהאתר. אין Google News ואין שירות תיווך."""
     if not url:
         logger.warning("Article has no link; cannot download full text.")
@@ -341,7 +376,8 @@ def fetch_full_article(url, fallback_summary=""):
 
     direct_error = None
     try:
-        response = requests.get(url, headers=HEADERS, timeout=(8, 22), allow_redirects=True)
+        response = requests.get(url, headers=publisher_headers(url, "text/html, */*"),
+                                timeout=(8, 22), allow_redirects=True)
         if response.status_code == 200:
             extracted = trafilatura.extract(
                 response.text,
@@ -384,7 +420,15 @@ def fetch_full_article(url, fallback_summary=""):
     except Exception as exc:
         direct_error = f"extract error: {type(exc).__name__}: {str(exc)[:160]}"
 
-    # אם האתר חוסם קריאת כתבה מלאה, משתמשים בתקציר שהגיע באותו RSS/כרטיס כתבה.
+    if host in ISRAEL_SPORT_HOSTS:
+        try:
+            body = _israel_sport_article(url, source_id)
+            if body:
+                return body, "wordpress_article"
+        except (requests.exceptions.RequestException, ValueError, AttributeError, TypeError, KeyError) as exc:
+            logger.info("Israel Sport article API unavailable (%s)", type(exc).__name__)
+
+    # כאשר הכתבה המלאה אינה זמינה, משתמשים בתקציר של המפרסם.
     summary = _clean_html_text(fallback_summary)
     if len(summary) >= 100:
         logger.warning(f"Direct article extraction unavailable ({direct_error}); using publisher summary instead.")
@@ -401,7 +445,7 @@ def download_article_task(feed_cfg, entry):
         logger.warning(f"Article has no URL: {title[:100]}")
         return None
 
-    body, body_source = fetch_full_article(link, entry.get("summary", ""))
+    body, body_source = fetch_full_article(link, entry.get("summary", ""), source_id=guid)
     if not body:
         return None
     if body_source != "article_page":
@@ -662,6 +706,12 @@ def _parse_israeli_datetime(value):
     if not value:
         return None
     text = html.unescape(str(value)).replace("\u200f", " ").replace("\u202b", " ")
+    if re.match(r"^\d{4}-\d{2}-\d{2}", text.strip()):
+        try:
+            parsed = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+            return int(parsed.replace(tzinfo=parsed.tzinfo or ZoneInfo("Asia/Jerusalem")).timestamp())
+        except ValueError:
+            pass
     patterns = [
         r"(?P<d>\d{1,2})[./](?P<m>\d{1,2})[./](?P<y>\d{2,4})(?:\s*[-|,]?\s*(?P<h>\d{1,2}):(?P<mi>\d{2}))?",
         r"(?P<h>\d{1,2}):(?P<mi>\d{2})\s+(?P<d>\d{1,2})[./](?P<m>\d{1,2})[./](?P<y>\d{2,4})",
@@ -694,7 +744,7 @@ def _scrape_article_url_ok(url, mode):
         if mode == "walla":
             return host.endswith("walla.co.il") and bool(re.search(r"/item/\d+", path))
         if mode == "wordpress":
-            if not host.endswith("isport.co.il"):
+            if host not in ISRAEL_SPORT_HOSTS:
                 return False
             blocked = ("/category/", "/tag/", "/author/", "/wp-", "/feed", "/page/", "/search/")
             return path not in ("", "/") and not any(part in path for part in blocked)
@@ -703,7 +753,7 @@ def _scrape_article_url_ok(url, mode):
     return False
 
 
-def _card_datetime(anchor):
+def _card_datetime(anchor, boundary=None):
     for node in [anchor, *list(anchor.parents)[:5]]:
         if getattr(node, "name", None) is None:
             continue
@@ -722,7 +772,43 @@ def _card_datetime(anchor):
             epoch = _parse_israeli_datetime(text)
             if epoch:
                 return epoch
+        if node is boundary:
+            break
     return None
+
+
+def _wordpress_posts(feed_cfg):
+    url = feed_cfg["wordpress_posts_url"]
+    response = requests.get(url, headers=publisher_headers(url, "application/json, */*"), timeout=FEED_TIMEOUT)
+    response.raise_for_status()
+    posts = response.json()
+    if not isinstance(posts, list):
+        raise ValueError("WordPress did not return a list of posts")
+
+    entries = []
+    for post in posts:
+        if not isinstance(post, dict):
+            continue
+        link = post.get("link") or ""
+        title = _clean_html_text((post.get("title") or {}).get("rendered"))
+        if not title or not _scrape_article_url_ok(link, "wordpress"):
+            continue
+        post_id = post.get("id")
+        source_id = f"https://isport.co.il/?p={post_id}" if isinstance(post_id, int) and post_id > 0 else link
+        entries.append({
+            "entry": {
+                "id": source_id,
+                "link": link,
+                "title": title,
+                "summary": _clean_html_text((post.get("excerpt") or {}).get("rendered"))[:2500],
+            },
+            "guid": source_id,
+            "published_epoch": _parse_israeli_datetime(f"{post['date_gmt']}Z") if post.get("date_gmt") else None,
+            "index": len(entries),
+        })
+    if not entries:
+        raise ValueError("WordPress returned no usable posts")
+    return entries
 
 
 def scrape_site_listing(feed_cfg):
@@ -733,7 +819,8 @@ def scrape_site_listing(feed_cfg):
     errors = []
     for page_url in urls:
         try:
-            response = requests.get(page_url, headers=HEADERS, timeout=FEED_TIMEOUT)
+            response = requests.get(page_url, headers=publisher_headers(page_url, "text/html, */*"),
+                                    timeout=FEED_TIMEOUT)
             if response.status_code >= 400:
                 errors.append(f"{urlparse(page_url).netloc}: HTTP {response.status_code}")
                 continue
@@ -741,26 +828,20 @@ def scrape_site_listing(feed_cfg):
             candidates = []
 
             # ב-Sport5 כתבות מזוהות בכתובת articles.aspx עם docID.
-            if mode == "sport5":
-                anchors = soup.find_all("a", href=True)
-            elif mode == "walla":
-                anchors = soup.find_all("a", href=True)
+            if mode == "wordpress":
+                anchors = soup.select(
+                    ".post-title a[href], .thumb-title a[href], "
+                    ".post-item :is(h2, h3) a[href], article :is(h2, h3, h4) a[href]"
+                )
             else:
-                # בישראל ספורט כותרות הכתבות מופיעות בדרך כלל בתוך h1-h3 / article.
-                anchors = []
-                seen_nodes = set()
-                for node in soup.select("h1 a[href], h2 a[href], h3 a[href], h4 a[href], article a[href], .post a[href], .entry a[href]"):
-                    if id(node) not in seen_nodes:
-                        anchors.append(node); seen_nodes.add(id(node))
-                if not anchors:
-                    anchors = soup.find_all("a", href=True)
+                anchors = soup.find_all("a", href=True)
 
             seen_urls = set()
             for anchor in anchors:
                 raw_href = (anchor.get("href") or "").strip()
                 if not raw_href or raw_href.startswith(("#", "javascript:", "mailto:")):
                     continue
-                absolute_url = urljoin(page_url, raw_href)
+                absolute_url = urljoin(getattr(response, "url", None) or page_url, raw_href)
                 if not _scrape_article_url_ok(absolute_url, mode):
                     continue
 
@@ -777,9 +858,15 @@ def scrape_site_listing(feed_cfg):
                 if canonical in seen_urls:
                     continue
                 seen_urls.add(canonical)
-                published_epoch = _card_datetime(anchor)
+                if mode == "wordpress":
+                    card = anchor.find_parent(class_=["post-item", "grid-item"]) or anchor.find_parent("article")
+                    published_epoch = _card_datetime(anchor, boundary=card) if card else None
+                    summary_nodes = [card] if card else []
+                else:
+                    published_epoch = _card_datetime(anchor)
+                    summary_nodes = [anchor, *list(anchor.parents)[:4]]
                 summary = ""
-                for parent in [anchor, *list(anchor.parents)[:4]]:
+                for parent in summary_nodes:
                     if getattr(parent, "name", None) is None:
                         continue
                     paragraphs = [
@@ -830,7 +917,8 @@ def read_one_feed(feed_cfg):
     errors = []
     for url_index, url in enumerate(urls):
         try:
-            response = requests.get(url, headers=HEADERS, timeout=FEED_TIMEOUT)
+            response = requests.get(url, headers=publisher_headers(url, "application/rss+xml, application/atom+xml, */*"),
+                                    timeout=FEED_TIMEOUT)
             if response.status_code >= 400:
                 errors.append(f"{urlparse(url).netloc}: HTTP {response.status_code}")
                 continue
@@ -882,6 +970,22 @@ def read_one_feed(feed_cfg):
             errors.append(f"{urlparse(url).netloc}: {type(e).__name__}: {str(e)[:180]}")
         except Exception as e:
             errors.append(f"{urlparse(url).netloc}: {type(e).__name__}: {str(e)[:180]}")
+
+    if feed_cfg.get("wordpress_posts_url"):
+        try:
+            entries = _wordpress_posts(feed_cfg)
+            return {
+                "name": name,
+                "ok": True,
+                "entries": entries,
+                "error": None,
+                "source_url": feed_cfg["wordpress_posts_url"],
+                "fallback_used": True,
+                "fallback_errors": errors[-3:],
+                "source_type": "wordpress",
+            }
+        except (requests.exceptions.RequestException, ValueError, AttributeError, TypeError) as exc:
+            errors.append(f"WordPress posts: {exc}")
 
     if feed_cfg.get("scrape_urls"):
         scraped = scrape_site_listing(feed_cfg)
@@ -1137,18 +1241,19 @@ def report_feed_health(state, snapshot):
         return
 
     source_type = snapshot.get("source_type", "rss")
-    if source_type == "html_scrape":
-        if previous.get("source_type") != "html_scrape" or previous.get("ok") is not True:
+    if source_type in ("html_scrape", "wordpress"):
+        source_label = "WordPress posts API" if source_type == "wordpress" else "direct publisher page scraper"
+        if previous.get("source_type") != source_type or previous.get("ok") is not True:
             reasons = snapshot.get("fallback_errors", [])
-            reason_text = f" RSS errors: {'; '.join(reasons[-2:])}." if reasons else ""
+            reason_text = f" Earlier source errors: {'; '.join(reasons[-2:])}." if reasons else ""
             logger.warning(
-                f"  [{name}] Using direct publisher page scraper (no Google News).{reason_text} "
-                f"Page: {snapshot.get('source_url', 'unknown')}"
+                f"  [{name}] Using {source_label}.{reason_text} "
+                f"Source: {snapshot.get('source_url', 'unknown')}"
             )
         elif previous.get("source_url") != snapshot.get("source_url"):
-            logger.info(f"  [{name}] Direct publisher page source changed: {snapshot.get('source_url')}")
+            logger.info(f"  [{name}] Publisher source changed: {snapshot.get('source_url')}")
     else:
-        if previous.get("source_type") == "html_scrape" or previous.get("ok") is False:
+        if previous.get("source_type") in ("html_scrape", "wordpress") or previous.get("ok") is False:
             logger.info(f"  ✅ [{name}] RSS feed connection restored; switched back to RSS.")
         if snapshot.get("fallback_used"):
             chosen = snapshot.get("source_url", "fallback")
@@ -1363,6 +1468,7 @@ def log_scan_summary(scan_number, snapshots, result, state, configured_count):
     ok_count = sum(1 for item in snapshots if item.get("ok"))
     rss_count = sum(1 for item in snapshots if item.get("ok") and item.get("source_type", "rss") == "rss")
     scrape_count = sum(1 for item in snapshots if item.get("ok") and item.get("source_type") == "html_scrape")
+    api_count = sum(1 for item in snapshots if item.get("ok") and item.get("source_type") == "wordpress")
     waiting = len(state.get("queue", []))
     retrying = len(state.get("retry_queue", []))
     bootstrapped = len(state.get("bootstrapped_feeds", []))
@@ -1373,7 +1479,7 @@ def log_scan_summary(scan_number, snapshots, result, state, configured_count):
         logger.info(f"New articles detected: {details}")
     logger.info(
         f"Scan #{scan_number:04d} complete: sources {ok_count}/{configured_count} OK "
-        f"(RSS {rss_count}, direct pages {scrape_count}) | "
+        f"(RSS {rss_count}, WordPress {api_count}, direct pages {scrape_count}) | "
         f"+{added} detected | duplicates feed/manual "
         f"{result.get('duplicate_feed_identity', 0)}/{result.get('duplicate_manual', 0)} | "
         f"discarded {result.get('dropped', 0)} | resets {result.get('resets', 0)} | "
@@ -1667,6 +1773,52 @@ async def main_loop():
         worker_loop(state, state_lock),
     )
 
+def check_feed(name, check_yemot=False):
+    feed = next((feed for feed in load_feed_configs() if feed["name"] == name), None)
+    if feed is None:
+        logger.error("Unknown source: %s", name)
+        return 1
+    snapshot = read_one_feed(feed)
+    if not snapshot["ok"]:
+        logger.error("[%s] %s", name, snapshot["error"])
+        return 1
+    state = {}
+    scan_and_enqueue(state, [snapshot], [feed])
+    item = state["queue"][0]
+    article = download_article_task(feed, item["entry"])
+    if not article or not re.search(r"[א-תa-zA-Z]", clean_for_tts(article["text"])):
+        logger.error("[%s] Could not prepare the newest article for narration", name)
+        return 1
+    path = article["yemot_path"]
+    logger.info("[%s] %s | %s article(s) | %s | %s", name, snapshot["source_type"],
+                len(snapshot["entries"]), article["text_source"], path)
+
+    if check_yemot:
+        if not YEMOT_TOKEN:
+            logger.error("Set YEMOT_TOKEN or YEMOT_PHONE and YEMOT_PASS before checking the folder.")
+            return 1
+        try:
+            response = requests.get(YEMOT_LIST_URL, params={"token": get_yemot_token(), "path": path},
+                                    timeout=(8, 20))
+            response.raise_for_status()
+            if response.json().get("responseStatus") != "OK":
+                logger.error("Yemot did not confirm access to %s", path)
+                return 1
+        except (requests.exceptions.RequestException, RuntimeError, ValueError, AttributeError) as exc:
+            logger.error("Yemot folder check failed for %s (%s)", path, type(exc).__name__)
+            return 1
+        logger.info("Yemot folder access confirmed: %s", path)
+    return 0
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-feed", metavar="NAME", help="Read a source and prepare its latest article without uploading")
+    parser.add_argument("--check-yemot", action="store_true", help="Also check read access to the destination folder")
+    args = parser.parse_args()
+    if args.check_feed:
+        sys.exit(check_feed(args.check_feed, args.check_yemot))
+    if args.check_yemot:
+        parser.error("--check-yemot requires --check-feed")
     asyncio.run(main_loop())
 

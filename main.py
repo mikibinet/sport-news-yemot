@@ -1,0 +1,1466 @@
+from array import array
+import wave
+import os
+import re
+import json
+import asyncio
+import hashlib
+import logging
+import sys
+import time
+import subprocess
+import requests
+import feedparser
+import trafilatura
+import concurrent.futures
+import calendar
+import copy
+import html
+import unicodedata
+import tempfile
+from urllib.parse import urlparse, urlsplit, urlunsplit, urljoin, parse_qsl, urlencode
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from bs4 import BeautifulSoup
+from gtts import gTTS
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s | %(levelname)-7s | %(message)s', datefmt='%H:%M:%S', stream=sys.stdout)
+logger = logging.getLogger(__name__)
+
+YEMOT_PHONE = os.environ.get("YEMOT_PHONE", "")
+YEMOT_PASS = os.environ.get("YEMOT_PASS", "")
+YEMOT_TOKEN = f"{YEMOT_PHONE}:{YEMOT_PASS}" if YEMOT_PHONE and YEMOT_PASS else ""
+
+# אפשר להגדיר ב-Render STATE_DIR=/var/data כאשר מחובר Persistent Disk.
+# ללא משתנה כזה הקבצים נשמרים בתיקיית הפרויקט, כפי שהיה עד עכשיו.
+STATE_DIR = os.environ.get("STATE_DIR", ".")
+os.makedirs(STATE_DIR, exist_ok=True)
+STATE_FILE = os.path.join(STATE_DIR, "state.json")
+MANUAL_SYNC_FILE = os.path.join(STATE_DIR, "manual_uploaded.json")
+FEEDS_FILE = "feeds.json"
+AUDIO_FILE = "message.wav"
+DRY_RUN = os.environ.get("DRY_RUN", "0") == "1"
+
+YEMOT_API_URL = "https://www.call2all.co.il/ym/api/UploadFile"
+YEMOT_LIST_URL = "https://www.call2all.co.il/ym/api/GetFilesList"
+YEMOT_DEL_URL = "https://www.call2all.co.il/ym/api/DeleteFile"
+
+MAX_QUEUE_SIZE = 10  # איפוס התור הממתין בדיוק כשהוא מגיע ל-10
+SCAN_INTERVAL_SECONDS = 30
+RETRY_INITIAL_SECONDS = 30
+RETRY_MAX_SECONDS = 600
+RETRY_FAIRNESS_AFTER = 3  # אחרי 3 כתבות רגילות, נותנים הזדמנות לכתבה שנכשלה
+MAX_TEXT_CHARS = 30000
+MAX_SEEN_PER_FEED = 500
+MAX_ARTICLE_KEYS_PER_FEED = MAX_SEEN_PER_FEED * 2
+MAX_FILES_PER_FOLDER = 800
+FEED_TIMEOUT = (6, 12)
+FEED_ERROR_LOG_INTERVAL = 600
+
+SPEECH_SPEED = 1.3529
+LINE_PAUSE_SECONDS = 0.35
+
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept-Language': 'he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7',
+    'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*'
+}
+
+CORE_ACRONYMS = {
+    'רה"מ': "ראש הממשלה", 'רמטכ"ל': "ראש המטה הכללי", 'שב"כ': "שירות הביטחון הכללי",
+    'צה"ל': "צבא הגנה לישראל", 'ח"כ': "חבר כנסת", 'ארה"ב': "ארצות הברית",
+    'מפכ"ל': "המפקח הכללי", 'קמ"ש': "קילומטר לשעה", 'ש"ח': "שקלים חדשים",
+    'מד"א': "מגן דוד אדום", 'מג"ב': "משמר הגבול", 'ת"א': "תל אביב",
+    'י-ם': "ירושלים", 'ב"ש': "באר שבע", 'פ"ת': "פתח תקווה", 'ר"ג': "רמת גן",
+    'מנכ"ל': "מנהל כללי", 'יו"ר': "יושב ראש", 'עו"ד': "עורך דין",
+    'ד"ר': "דוקטור", 'פרופ\'': "פרופסור", 'מע"מ': "מס ערך מוסף",
+    'NBA': "אן בי איי", 'MVP': "אם וי פי", 'VAR': "ואר", 'FIFA': "פיפא"
+}
+
+def load_json(path, default):
+    if not os.path.exists(path):
+        return default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        logger.warning(f"Could not read {path}; starting with defaults: {e}")
+        return default
+
+
+def save_json(path, data):
+    """שמירה אטומית; מונעת השארת state.json חלקי במקרה של עצירה באמצע כתיבה."""
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    temp_path = f"{path}.tmp"
+    with open(temp_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temp_path, path)
+
+def expand_acronyms(text):
+    if not text: return text
+    def replace_token(match):
+        token = match.group(0)
+        norm = token.replace("״", '"').replace("׳", "'")
+        return CORE_ACRONYMS.get(norm, token)
+    pattern = re.compile(r'(?:[\u0590-\u05FF]+["״][\u0590-\u05FF]+|[\u0590-\u05FF]+[\'׳]|\b[A-Z]{2,5}\b)')
+    return pattern.sub(replace_token, text)
+
+def clean_for_tts(text):
+    if not text: return ""
+    text = re.sub(r'http\S+', '', text)
+    text = expand_acronyms(text)
+    text = re.sub(r'[^\u0590-\u05FFa-zA-Z0-9\s.,?!:;\n]', ' ', text)
+    text = re.sub(r'\n+', '\n', text)
+    text = re.sub(r'[ \t]+', ' ', text)
+    return text.strip()
+
+def _clean_html_text(value):
+    if not value:
+        return ""
+    soup = BeautifulSoup(str(value), "html.parser")
+    return " ".join(soup.get_text(" ", strip=True).split())
+
+
+def fetch_full_article(url, fallback_summary=""):
+    """מנסה לקרוא את הכתבה ישירות מהאתר. אין Google News ואין שירות תיווך."""
+    if not url:
+        logger.warning("Article has no link; cannot download full text.")
+        return None, "missing_url"
+
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    google_news_host = "news" + ".google.com"
+    if host == google_news_host or host.endswith("." + google_news_host):
+        logger.warning("Skipped Google News redirect URL; this project does not use Google News.")
+        if len(fallback_summary.strip()) >= 100:
+            return clean_for_tts(fallback_summary), "feed_summary"
+        return None, "google_news_link_skipped"
+
+    direct_error = None
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=(8, 22), allow_redirects=True)
+        if response.status_code == 200:
+            extracted = trafilatura.extract(
+                response.text,
+                include_comments=False,
+                include_tables=False,
+                include_links=False,
+            )
+            if extracted and len(extracted.strip()) > 250:
+                return clean_for_tts(extracted), "article_page"
+
+            # גיבוי מתוך HTML ציבורי של אותו אתר – בלי Google News/Proxy.
+            soup = BeautifulSoup(response.content, "html.parser")
+            for selector in ("article", "[itemprop='articleBody']", "main"):
+                node = soup.select_one(selector)
+                if node:
+                    paragraphs = [
+                        p.get_text(" ", strip=True)
+                        for p in node.find_all("p")
+                        if len(p.get_text(" ", strip=True)) > 35
+                    ]
+                    candidate = "\n".join(paragraphs)
+                    if len(candidate) > 250:
+                        return clean_for_tts(candidate), "article_html"
+
+            # תיאור OpenGraph / meta description – שימוש רק אם הוא ארוך מספיק.
+            for selector in (
+                'meta[property="og:description"]',
+                'meta[name="description"]',
+                'meta[name="twitter:description"]',
+            ):
+                tag = soup.select_one(selector)
+                content = tag.get("content", "").strip() if tag else ""
+                if len(content) >= 100:
+                    return clean_for_tts(content), "meta_description"
+            direct_error = "HTTP 200 but no usable article body or metadata"
+        else:
+            direct_error = f"HTTP {response.status_code}"
+    except requests.exceptions.RequestException as exc:
+        direct_error = f"request error: {type(exc).__name__}: {str(exc)[:160]}"
+    except Exception as exc:
+        direct_error = f"extract error: {type(exc).__name__}: {str(exc)[:160]}"
+
+    # אם האתר חוסם קריאת כתבה מלאה, משתמשים בתקציר שהגיע באותו RSS/כרטיס כתבה.
+    summary = clean_for_tts(_clean_html_text(fallback_summary))
+    if len(summary) >= 100:
+        logger.warning(f"Direct article extraction unavailable ({direct_error}); using publisher summary instead.")
+        return summary, "publisher_summary"
+
+    logger.warning(f"Could not extract article text ({direct_error}); article will be retried.")
+    return None, "unavailable"
+
+def download_article_task(feed_cfg, entry):
+    title = (entry.get("title") or "").strip()
+    guid = entry.get("id") or entry.get("link") or hashlib.md5(title.encode("utf-8")).hexdigest()
+    link = (entry.get("link") or "").strip()
+    if not link:
+        logger.warning(f"Article has no URL: {title[:100]}")
+        return None
+
+    body, body_source = fetch_full_article(link, entry.get("summary", ""))
+    if not body:
+        return None
+    if body_source != "article_page":
+        logger.info(f"  Article text source: {body_source}")
+
+    full_text = f"{title}.\n{body}"
+    if len(full_text) > MAX_TEXT_CHARS:
+        cut = full_text[:MAX_TEXT_CHARS]
+        last_dot = cut.rfind(".")
+        full_text = cut[:last_dot + 1] if last_dot > 0 else cut
+
+    return {
+        "feed": feed_cfg["name"],
+        "feed_display": feed_cfg.get("display_name", feed_cfg["name"]),
+        "guid": guid,
+        "text": full_text,
+        "yemot_path": feed_cfg["yemot_path"],
+        "text_source": body_source,
+    }
+
+def split_text_by_punctuation(text):
+    sentences = re.split(r'(?<=[.!?:\n])\s+', text)
+    final_chunks = []
+    for sent in sentences:
+        sent = sent.strip()
+        if not sent: continue
+        if len(sent) > 200:
+            clauses = re.split(r'(?<=[,;])\s+', sent)
+            for cl in clauses:
+                cl = cl.strip()
+                if not cl: continue
+                if len(cl) > 200:
+                    words = cl.split()
+                    buf = ""
+                    for w in words:
+                        if len(buf) + len(w) + 1 <= 150:
+                            buf += " " + w if buf else w
+                        else:
+                            final_chunks.append(buf + ".")
+                            buf = w
+                    if buf: final_chunks.append(buf + ".")
+                else:
+                    final_chunks.append(cl)
+        else:
+            final_chunks.append(sent)
+    return final_chunks
+
+def soften_phone_audio(output_file):
+    with wave.open(output_file, "rb") as source:
+        params = source.getparams()
+        samples = array("h")
+        samples.frombytes(source.readframes(params.nframes))
+    if sys.byteorder != "little":
+        samples.byteswap()
+
+    block_size = 80
+    fade_size = 120
+    quiet_start = None
+    for offset in range(0, len(samples) + block_size, block_size):
+        block = samples[offset:offset + block_size]
+        if block and sum(value * value for value in block) < block_size * 45**2:
+            if quiet_start is None:
+                quiet_start = offset
+            continue
+        if quiet_start is not None and offset - quiet_start >= 6 * block_size:
+            end = min(offset, len(samples))
+            for index in range(quiet_start, end):
+                gain = 0.0
+                if quiet_start and index - quiet_start < fade_size:
+                    gain = 1.0 - (index - quiet_start) / (fade_size - 1)
+                if end < len(samples) and end - index <= fade_size:
+                    gain = 1.0 - (end - index - 1) / (fade_size - 1)
+                samples[index] = round(samples[index] * gain)
+        quiet_start = None
+
+    fade_in = min(240, len(samples))
+    for index in range(fade_in):
+        samples[index] = round(samples[index] * index / 239)
+
+    if sys.byteorder != "little":
+        samples.byteswap()
+    with wave.open(output_file, "wb") as result:
+        result.setparams(params)
+        result.writeframes(samples.tobytes())
+
+def ensure_silence_file(silence_path, duration=LINE_PAUSE_SECONDS):
+    if os.path.exists(silence_path) and os.path.getsize(silence_path) > 0:
+        return
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(duration), "-q:a", "9", "-acodec", "libmp3lame", silence_path],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("FFmpeg timed out while creating silence file") from exc
+
+def generate_structured_audio(text, output_file):
+    text = re.sub(r'\s+', ' ', text).strip()
+    if not text: return False
+    
+    # === התיקון: בדיקה שיש טקסט קריא (עברית או אנגלית) ===
+    if not re.search(r'[\u0590-\u05FFa-zA-Z]', text):
+        logger.warning("  -> No readable text (Hebrew/English) found after cleaning. Skipping.")
+        return False
+    
+    chunks = split_text_by_punctuation(text)
+    if not chunks: return False
+
+    # בדיקה נוספת: לוודא שיש לפחות צ'אנק אחד עם תוכן ממשי
+    valid_chunks = [c for c in chunks if re.search(r'[\u0590-\u05FFa-zA-Z]', c)]
+    if not valid_chunks:
+        logger.warning("  -> All text chunks are invalid. Skipping.")
+        return False
+    chunks = valid_chunks
+
+    temp_files = []
+    concat_entries = []
+    silence_file = "temp_line_silence.mp3"
+    ensure_silence_file(silence_file, LINE_PAUSE_SECONDS)
+
+    try:
+        seg_idx = 0
+        for i, chunk in enumerate(chunks):
+            if not chunk.strip(): continue
+            seg_file = f"temp_seg_{os.getpid()}_{seg_idx}.mp3"
+            seg_idx += 1
+            tts = gTTS(text=chunk, lang="iw", timeout=(10, 60))
+            tts.save(seg_file)
+            temp_files.append(seg_file)
+            concat_entries.append(seg_file)
+            if i < len(chunks) - 1:
+                concat_entries.append(silence_file)
+
+        list_file = f"temp_concat_{os.getpid()}.txt"
+        temp_files.append(list_file)
+        with open(list_file, "w", encoding="utf-8") as f:
+            for entry in concat_entries:
+                abs_path = os.path.abspath(entry).replace("'", "'\\''")
+                f.write(f"file '{abs_path}'\n")
+
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_file,
+                "-filter:a", ("afade=t=in:st=0:d=0.03,apad=pad_dur=0.15,aresample=8000,aformat=sample_fmts=s16,"
+                             "highpass=f=200:p=2,equalizer=f=265:t=q:w=1:g=-4,aformat=sample_fmts=s16,"
+                             "afftdn=nr=4:nf=-54:tn=0:gs=5,equalizer=f=320:t=q:w=1.4:g=-1.3,"
+                             "aformat=sample_fmts=s16,atrim=start_sample=200,asetpts=PTS-STARTPTS,"
+                             f"apad=pad_len=200,atempo={SPEECH_SPEED},aformat=sample_fmts=s16,"
+                             "highpass=f=240:p=2,lowpass=f=3450:p=2,"
+                             "agate=threshold=0.0025:ratio=1.8:attack=2:release=90:range=0.35"),
+                "-ar", "8000", "-ac", "1", "-vn", "-c:a", "pcm_s16le", output_file,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
+        )
+        soften_phone_audio(output_file)
+        return os.path.exists(output_file) and os.path.getsize(output_file) > 0
+    finally:
+        for tf in temp_files:
+            if os.path.exists(tf):
+                try: os.remove(tf)
+                except Exception: pass
+
+def cleanup_yemot_folder(yemot_path):
+    if DRY_RUN or not YEMOT_TOKEN:
+        return
+    try:
+        r = requests.get(
+            YEMOT_LIST_URL,
+            params={"token": YEMOT_TOKEN, "path": yemot_path},
+            timeout=(8, 30),
+        )
+        r.raise_for_status()
+        data = r.json()
+        if data.get("responseStatus") != "OK":
+            logger.warning(f"Yemot folder listing was not OK for {yemot_path}: {data}")
+            return
+        files = data.get("files", []) or data.get("list", []) or data.get("items", [])
+        if isinstance(files, dict) and "file" in files:
+            files = files["file"]
+        audio_files = [
+            f["name"] for f in files
+            if isinstance(f, dict) and str(f.get("name", "")).lower().endswith((".wav", ".mp3"))
+        ]
+        audio_files.sort(reverse=True)
+        if len(audio_files) >= MAX_FILES_PER_FOLDER:
+            to_delete = len(audio_files) - MAX_FILES_PER_FOLDER + 1
+            deleted = 0
+            for fname in audio_files[:to_delete]:
+                result = requests.get(
+                    YEMOT_DEL_URL,
+                    params={"token": YEMOT_TOKEN, "path": f"{yemot_path}{fname}"},
+                    timeout=(8, 30),
+                )
+                result.raise_for_status()
+                deleted += 1
+            logger.info(f"Yemot cleanup: removed {deleted} old audio file(s) from {yemot_path}.")
+    except Exception as e:
+        logger.warning(f"Yemot folder cleanup failed for {yemot_path}; upload will continue: {e}")
+
+def upload_to_yemot(file_path, yemot_path):
+    cleanup_yemot_folder(yemot_path)
+    with open(file_path, "rb") as f:
+        files = {"file": (os.path.basename(file_path), f, "audio/wav")}
+        params = {"token": YEMOT_TOKEN, "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
+        r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
+        r.raise_for_status()
+        return r.json()
+
+def normalize_feed_entry(entry, index):
+    """שומר את שדות ה-RSS הדרושים להמשך עיבוד בפורמט JSON פשוט."""
+    title = (entry.get("title") or "").strip()
+    link = (entry.get("link") or "").strip()
+    raw_guid = entry.get("id") or link or hashlib.md5(title.encode("utf-8")).hexdigest()
+
+    raw_summary = entry.get("summary") or entry.get("description") or ""
+    if not raw_summary and entry.get("content"):
+        try:
+            raw_summary = entry.get("content", [])[0].get("value", "")
+        except Exception:
+            raw_summary = ""
+    summary = _clean_html_text(raw_summary)[:2500]
+
+    published_struct = entry.get("published_parsed") or entry.get("updated_parsed")
+    published_epoch = None
+    if published_struct:
+        try:
+            published_epoch = int(calendar.timegm(published_struct))
+        except Exception:
+            published_epoch = None
+
+    return {
+        "entry": {"id": str(raw_guid), "link": link, "title": title, "summary": summary},
+        "guid": str(raw_guid),
+        "published_epoch": published_epoch,
+        "index": index,
+    }
+
+
+def feed_urls(feed_cfg):
+    """כתובת ראשית ואחריה כתובות גיבוי, לפי הסדר שב-feeds.json."""
+    primary = feed_cfg.get("url", "").strip()
+    alternatives = feed_cfg.get("fallback_urls", []) or []
+    urls = [u.strip() for u in [primary, *alternatives] if isinstance(u, str) and u.strip()]
+    # מסירים כתובות כפולות בלי לשנות את סדר העדיפות.
+    return list(dict.fromkeys(urls))
+
+
+def _parse_israeli_datetime(value):
+    """מחלץ תאריך/שעה בפורמט ישראלי ומחזיר Unix timestamp; None אם לא נמצא."""
+    if not value:
+        return None
+    text = html.unescape(str(value)).replace("\u200f", " ").replace("\u202b", " ")
+    patterns = [
+        r"(?P<d>\d{1,2})[./](?P<m>\d{1,2})[./](?P<y>\d{2,4})(?:\s*[-|,]?\s*(?P<h>\d{1,2}):(?P<mi>\d{2}))?",
+        r"(?P<h>\d{1,2}):(?P<mi>\d{2})\s+(?P<d>\d{1,2})[./](?P<m>\d{1,2})[./](?P<y>\d{2,4})",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if not match:
+            continue
+        try:
+            day = int(match.group("d")); month = int(match.group("m")); year = int(match.group("y"))
+            if year < 100:
+                year += 2000 if year < 70 else 1900
+            hour = int(match.groupdict().get("h") or 0)
+            minute = int(match.groupdict().get("mi") or 0)
+            local_dt = datetime(year, month, day, hour, minute, tzinfo=ZoneInfo("Asia/Jerusalem"))
+            return int(local_dt.timestamp())
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def _scrape_article_url_ok(url, mode):
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        path = (parts.path or "").lower()
+        if mode == "sport5":
+            query = dict(parse_qsl(parts.query))
+            return host.endswith("sport5.co.il") and bool(re.search(r"/articles\.aspx$", path)) and bool(query.get("docID"))
+        if mode == "walla":
+            return host.endswith("walla.co.il") and bool(re.search(r"/item/\d+", path))
+        if mode == "wordpress":
+            if not host.endswith("isport.co.il"):
+                return False
+            blocked = ("/category/", "/tag/", "/author/", "/wp-", "/feed", "/page/", "/search/")
+            return path not in ("", "/") and not any(part in path for part in blocked)
+    except Exception:
+        return False
+    return False
+
+
+def _card_datetime(anchor):
+    for node in [anchor, *list(anchor.parents)[:5]]:
+        if getattr(node, "name", None) is None:
+            continue
+        for time_node in node.find_all("time", limit=2):
+            candidate = time_node.get("datetime") or time_node.get_text(" ", strip=True)
+            epoch = _parse_israeli_datetime(candidate)
+            if epoch:
+                return epoch
+        for attr in ("data-date", "data-published", "datetime", "title"):
+            epoch = _parse_israeli_datetime(node.get(attr))
+            if epoch:
+                return epoch
+        text = node.get_text(" ", strip=True)
+        # מונעים שימוש בתאריך של אזור גדול בעמוד במקום בתאריך של כרטיס הכתבה.
+        if len(text) <= 700:
+            epoch = _parse_israeli_datetime(text)
+            if epoch:
+                return epoch
+    return None
+
+
+def scrape_site_listing(feed_cfg):
+    """קורא את עמוד הכתבות הציבורי של האתר, ללא Google News וללא שירות מתווך."""
+    name = feed_cfg.get("name", "unknown")
+    mode = feed_cfg.get("scrape_mode", "")
+    urls = feed_cfg.get("scrape_urls", []) or []
+    errors = []
+    for page_url in urls:
+        try:
+            response = requests.get(page_url, headers=HEADERS, timeout=FEED_TIMEOUT)
+            if response.status_code >= 400:
+                errors.append(f"{urlparse(page_url).netloc}: HTTP {response.status_code}")
+                continue
+            soup = BeautifulSoup(response.content, "html.parser")
+            candidates = []
+
+            # ב-Sport5 כתבות מזוהות בכתובת articles.aspx עם docID.
+            if mode == "sport5":
+                anchors = soup.find_all("a", href=True)
+            elif mode == "walla":
+                anchors = soup.find_all("a", href=True)
+            else:
+                # בישראל ספורט כותרות הכתבות מופיעות בדרך כלל בתוך h1-h3 / article.
+                anchors = []
+                seen_nodes = set()
+                for node in soup.select("h1 a[href], h2 a[href], h3 a[href], h4 a[href], article a[href], .post a[href], .entry a[href]"):
+                    if id(node) not in seen_nodes:
+                        anchors.append(node); seen_nodes.add(id(node))
+                if not anchors:
+                    anchors = soup.find_all("a", href=True)
+
+            seen_urls = set()
+            for anchor in anchors:
+                raw_href = (anchor.get("href") or "").strip()
+                if not raw_href or raw_href.startswith(("#", "javascript:", "mailto:")):
+                    continue
+                absolute_url = urljoin(page_url, raw_href)
+                if not _scrape_article_url_ok(absolute_url, mode):
+                    continue
+
+                title = " ".join((anchor.get_text(" ", strip=True) or anchor.get("aria-label") or anchor.get("title") or "").split())
+                if len(title) < 12:
+                    # לעיתים הטקסט בכותרת נמצא באלמנט heading סמוך.
+                    heading = anchor.find_parent(["h1", "h2", "h3", "h4"])
+                    if heading:
+                        title = " ".join(heading.get_text(" ", strip=True).split())
+                if len(title) < 12:
+                    continue
+
+                canonical = canonical_article_url(absolute_url)
+                if canonical in seen_urls:
+                    continue
+                seen_urls.add(canonical)
+                published_epoch = _card_datetime(anchor)
+                summary = ""
+                for parent in [anchor, *list(anchor.parents)[:4]]:
+                    if getattr(parent, "name", None) is None:
+                        continue
+                    paragraphs = [
+                        p.get_text(" ", strip=True)
+                        for p in parent.find_all("p", limit=3)
+                        if len(p.get_text(" ", strip=True)) > 35
+                    ]
+                    if paragraphs:
+                        summary = " ".join(paragraphs)[:1800]
+                        break
+                guid = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                candidates.append({
+                    "entry": {"id": guid, "link": absolute_url, "title": title, "summary": summary},
+                    "guid": guid,
+                    "published_epoch": published_epoch,
+                    # DOM order בדרך כלל חדש לישן; נשמר כפי שהופיע בעמוד.
+                    "index": len(candidates),
+                })
+                if len(candidates) >= int(feed_cfg.get("scrape_max_items", 60)):
+                    break
+
+            if candidates:
+                return {
+                    "name": name,
+                    "ok": True,
+                    "entries": candidates,
+                    "error": None,
+                    "source_url": page_url,
+                    "fallback_used": True,
+                    "fallback_errors": errors,
+                    "source_type": "html_scrape",
+                    "skipped_entries": 0,
+                    "parse_warning": None,
+                }
+            errors.append(f"{urlparse(page_url).netloc}: page loaded but no matching article links were recognized")
+        except requests.exceptions.RequestException as e:
+            errors.append(f"{urlparse(page_url).netloc}: {type(e).__name__}: {str(e)[:180]}")
+        except Exception as e:
+            errors.append(f"{urlparse(page_url).netloc}: {type(e).__name__}: {str(e)[:180]}")
+
+    return {"name": name, "ok": False, "entries": [], "error": "; ".join(errors[-3:]) or "No direct-site scraper configured", "source_url": None, "fallback_used": False, "source_type": "html_scrape"}
+
+
+def read_one_feed(feed_cfg):
+    """מנסה RSS רגיל; אם הוא לא זמין/ריק, קורא ישירות את עמוד הכתבות באתר."""
+    name = feed_cfg.get("name", "מקור ללא שם")
+    urls = feed_urls(feed_cfg)
+    errors = []
+    for url_index, url in enumerate(urls):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=FEED_TIMEOUT)
+            if response.status_code >= 400:
+                errors.append(f"{urlparse(url).netloc}: HTTP {response.status_code}")
+                continue
+
+            parsed = feedparser.parse(response.content)
+            parsed_entries = parsed.entries or []
+            version = getattr(parsed, "version", "")
+            if not version and not parsed_entries:
+                errors.append(f"{urlparse(url).netloc}: HTTP 200 but response is not a recognized RSS/Atom feed")
+                continue
+            if not parsed_entries:
+                errors.append(f"{urlparse(url).netloc}: valid RSS but returned no entries")
+                continue
+
+            entries = []
+            skipped = 0
+            for index, raw_entry in enumerate(parsed_entries):
+                normalized = normalize_feed_entry(raw_entry, index)
+                if not normalized["entry"]["title"] or not normalized["entry"]["link"]:
+                    skipped += 1
+                    continue
+                entry_host = (urlsplit(normalized["entry"]["link"]).hostname or "").lower()
+                google_news_host = "news" + ".google.com"
+                if entry_host == google_news_host or entry_host.endswith("." + google_news_host):
+                    skipped += 1
+                    continue
+                entries.append(normalized)
+            if not entries:
+                errors.append(f"{urlparse(url).netloc}: RSS entries did not contain usable titles and links")
+                continue
+
+            parse_warning = None
+            if getattr(parsed, "bozo", 0):
+                parse_warning = str(getattr(parsed, "bozo_exception", "RSS parse warning"))[:180]
+
+            return {
+                "name": name,
+                "ok": True,
+                "entries": entries,
+                "error": None,
+                "source_url": url,
+                "fallback_used": url_index > 0,
+                "fallback_errors": errors,
+                "source_type": "rss",
+                "skipped_entries": skipped,
+                "parse_warning": parse_warning,
+            }
+        except requests.exceptions.RequestException as e:
+            errors.append(f"{urlparse(url).netloc}: {type(e).__name__}: {str(e)[:180]}")
+        except Exception as e:
+            errors.append(f"{urlparse(url).netloc}: {type(e).__name__}: {str(e)[:180]}")
+
+    if feed_cfg.get("scrape_urls"):
+        scraped = scrape_site_listing(feed_cfg)
+        scraped["fallback_errors"] = errors[-3:]
+        if scraped.get("ok"):
+            scraped["rss_error"] = "; ".join(errors[-3:])
+            return scraped
+        errors.extend([scraped.get("error", "direct website scrape failed")])
+
+    return {
+        "name": name,
+        "ok": False,
+        "entries": [],
+        "error": "; ".join(errors[-3:]) if errors else "RSS unavailable",
+        "source_url": None,
+        "fallback_used": False,
+        "source_type": "rss",
+    }
+
+def read_all_feeds(feed_configs):
+    """קורא את כל המקורות במקביל כדי שמקור איטי לא יעכב את האחרים מעבר לזמן הקצוב."""
+    if not feed_configs:
+        return []
+    workers = min(5, len(feed_configs))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
+        return list(executor.map(read_one_feed, feed_configs))
+
+
+def remember_guid(state, feed_name, guid):
+    seen = state.setdefault("seen_guids", {})
+    values = seen.setdefault(feed_name, [])
+    if not isinstance(values, list):
+        values = []
+        seen[feed_name] = values
+    if guid not in values:
+        values.append(guid)
+    if len(values) > MAX_SEEN_PER_FEED:
+        del values[:-MAX_SEEN_PER_FEED]
+
+
+def normalize_article_title(title):
+    """נרמול כותרת כדי לזהות אותה כתבה גם אם ה-RSS שינה סימני פיסוק/גרשיים."""
+    value = html.unescape(str(title or ""))
+    value = unicodedata.normalize("NFKC", value).casefold()
+    value = re.sub(r"\s*[|–—-]\s*(וואלה(?:\s+ספורט)?|ספורט\s*5|one|isport|ישראל\s+ספורט)\s*$", "", value, flags=re.IGNORECASE)
+    value = " ".join(ch if ch.isalnum() else " " for ch in value)
+    return " ".join(value.split())
+
+
+def canonical_article_url(url):
+    """מסיר פרמטרי מעקב ומאחד כתובות שקולות של אותה כתבה."""
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    try:
+        parts = urlsplit(raw)
+        if not parts.scheme or not parts.netloc:
+            return raw.split("#", 1)[0].rstrip("/")
+        host = (parts.hostname or "").lower()
+        if host.startswith("www."):
+            host = host[4:]
+        port = parts.port
+        netloc = host if not port or (parts.scheme.lower() == "https" and port == 443) or (parts.scheme.lower() == "http" and port == 80) else f"{host}:{port}"
+        tracking = {"fbclid", "gclid", "ref", "source", "from", "campaign", "cmpid", "ocid"}
+        query = [
+            (key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            if key.lower() not in tracking and not key.lower().startswith("utm_")
+        ]
+        query.sort()
+        path = parts.path.rstrip("/") or "/"
+        return urlunsplit((parts.scheme.lower(), netloc, path, urlencode(query, doseq=True), ""))
+    except Exception:
+        return raw.split("#", 1)[0].rstrip("/")
+
+
+def article_identity_keys(title, url):
+    """מפתחות זהות לפי קישור וכותרת. מפתח הכותרת מאפשר לזהות redirect/ID שונים."""
+    keys = []
+    normalized_url = canonical_article_url(url)
+    normalized_title = normalize_article_title(title)
+    if normalized_url:
+        keys.append("url:" + hashlib.sha256(normalized_url.encode("utf-8")).hexdigest())
+    if len(normalized_title) >= 8:
+        keys.append("title:" + hashlib.sha256(normalized_title.encode("utf-8")).hexdigest())
+    return keys
+
+
+def remember_feed_article(state, feed_name, title, url):
+    registry = state.setdefault("feed_article_keys", {})
+    values = registry.setdefault(feed_name, [])
+    if not isinstance(values, list):
+        values = []
+        registry[feed_name] = values
+    for key in article_identity_keys(title, url):
+        if key not in values:
+            values.append(key)
+    if len(values) > MAX_ARTICLE_KEYS_PER_FEED:
+        del values[:-MAX_ARTICLE_KEYS_PER_FEED]
+
+
+def feed_article_was_seen(state, feed_name, title, url):
+    values = state.setdefault("feed_article_keys", {}).get(feed_name, [])
+    if not isinstance(values, list):
+        return False
+    return bool(set(article_identity_keys(title, url)).intersection(values))
+
+
+def register_manual_article(state, title, url="", feed_name=None, registered_at=None):
+    """רושם העלאה ידנית. ללא feed_name היא חוסמת אותה כתבה בכל חמשת המקורות."""
+    keys = article_identity_keys(title, url)
+    if not keys:
+        return False
+    registry = state.setdefault("manual_article_keys", {})
+    record = {
+        "title": str(title or "").strip()[:500],
+        "url": str(url or "").strip()[:2000],
+        "feed": str(feed_name).strip() if feed_name else None,
+        "registered_at": registered_at or datetime.now(timezone.utc).isoformat(),
+    }
+    for key in keys:
+        records = registry.setdefault(key, [])
+        if not isinstance(records, list):
+            records = [records] if isinstance(records, dict) else []
+            registry[key] = records
+        if not any(
+            isinstance(item, dict)
+            and (
+                article_identity_keys(item.get("title", ""), item.get("url", ""))
+                and set(article_identity_keys(item.get("title", ""), item.get("url", ""))).intersection(keys)
+            )
+            for item in records
+        ):
+            records.append(record)
+    return True
+
+
+def manual_article_was_uploaded(state, feed_name, title, url):
+    registry = state.setdefault("manual_article_keys", {})
+    for key in article_identity_keys(title, url):
+        records = registry.get(key, [])
+        if isinstance(records, dict):
+            records = [records]
+        for record in records:
+            if isinstance(record, dict):
+                return True
+    return False
+
+
+def manual_file_matches_item(item):
+    """בדיקה נוספת ממש לפני העלאה, כדי לתפוס רישום ידני שהגיע בזמן עיבוד הכתבה."""
+    data = load_json(MANUAL_SYNC_FILE, {"articles": []})
+    articles = data.get("articles", []) if isinstance(data, dict) else []
+    feed_name = item.get("feed_cfg", {}).get("name")
+    title = item.get("entry", {}).get("title", "")
+    url = item.get("entry", {}).get("link", "")
+    keys = set(article_identity_keys(title, url))
+    for record in articles:
+        if not isinstance(record, dict):
+            continue
+        if keys.intersection(article_identity_keys(record.get("title", ""), record.get("url", ""))):
+            return True
+    return False
+
+
+def sync_manual_uploads(state):
+    """טוען רישומים ידניים חדשים ומסיר כפילויות שעדיין ממתינות בתורים."""
+    data = load_json(MANUAL_SYNC_FILE, {"articles": []})
+    articles = data.get("articles", []) if isinstance(data, dict) else []
+    if not isinstance(articles, list):
+        articles = []
+    before = sum(len(v) if isinstance(v, list) else 1 for v in state.setdefault("manual_article_keys", {}).values())
+    for record in articles:
+        if isinstance(record, dict):
+            register_manual_article(
+                state,
+                record.get("title", ""),
+                record.get("url", ""),
+                record.get("feed"),
+                record.get("registered_at"),
+            )
+
+    removed = 0
+    for queue_name in ("queue", "retry_queue"):
+        items = state.setdefault(queue_name, [])
+        kept = []
+        for item in items:
+            cfg = item.get("feed_cfg", {})
+            entry = item.get("entry", {})
+            if manual_article_was_uploaded(state, cfg.get("name"), entry.get("title", ""), entry.get("link", "")):
+                removed += 1
+            else:
+                kept.append(item)
+        state[queue_name] = kept
+
+    active = state.get("in_flight")
+    active_manual = False
+    if isinstance(active, dict):
+        cfg = active.get("feed_cfg", {})
+        entry = active.get("entry", {})
+        active_manual = manual_article_was_uploaded(
+            state, cfg.get("name"), entry.get("title", ""), entry.get("link", "")
+        )
+        if active_manual and not active.get("manual_duplicate_notice"):
+            logger.warning(
+                f"Manual upload registered while the same article was already in-flight: "
+                f"{entry.get('title', '')[:100]}. The worker will check again before uploading."
+            )
+            active["manual_duplicate_notice"] = True
+
+    after = sum(len(v) if isinstance(v, list) else 1 for v in state["manual_article_keys"].values())
+    return {"registered": max(0, after - before), "removed_pending": removed, "active_match": active_manual}
+
+
+def sort_candidate_key(candidate):
+    epoch = candidate.get("published_epoch")
+    # ישנות לפני חדשות, כדי שתור FIFO ישמור על סדר הפרסום.
+    if epoch is None:
+        # RSS/עמודי אתר מוצגים בדרך כלל מחדש לישן; להפוך את הסדר עבור התור הישן-לחדש.
+        return (True, 0, candidate.get("feed_order", 0), -candidate.get("index", 0))
+    return (False, epoch, candidate.get("feed_order", 0), candidate.get("index", 0))
+
+
+def make_queue_item(feed_cfg, normalized):
+    return {
+        "feed_cfg": {
+            "name": feed_cfg["name"],
+            "display_name": feed_cfg.get("display_name", feed_cfg["name"]),
+            "yemot_path": feed_cfg["yemot_path"],
+        },
+        "entry": normalized["entry"],
+        "guid": normalized["guid"],
+        "published_epoch": normalized.get("published_epoch"),
+        "attempts": 0,
+    }
+
+
+def report_feed_health(state, snapshot):
+    """מדווח על תקלה פעם אחת, שוב רק בשינוי או אחרי 10 דקות; מדווח גם על חזרה."""
+    health = state.setdefault("feed_health", {})
+    name = snapshot.get("name", "unknown")
+    previous = health.get(name, {})
+    now = int(time.time())
+
+    if not snapshot.get("ok"):
+        error = snapshot.get("error") or "Unknown source error"
+        changed = previous.get("ok") is not False or previous.get("error") != error
+        elapsed = now - int(previous.get("last_error_log_at", 0) or 0)
+        if changed or elapsed >= FEED_ERROR_LOG_INTERVAL:
+            logger.warning(f"  [{name}] RSS and direct website fallback unavailable; will retry next scan: {error}")
+            previous["last_error_log_at"] = now
+        previous.update({"ok": False, "error": error})
+        health[name] = previous
+        return
+
+    source_type = snapshot.get("source_type", "rss")
+    if source_type == "html_scrape":
+        if previous.get("source_type") != "html_scrape" or previous.get("ok") is not True:
+            reasons = snapshot.get("fallback_errors", [])
+            reason_text = f" RSS errors: {'; '.join(reasons[-2:])}." if reasons else ""
+            logger.warning(
+                f"  [{name}] Using direct publisher page scraper (no Google News).{reason_text} "
+                f"Page: {snapshot.get('source_url', 'unknown')}"
+            )
+        elif previous.get("source_url") != snapshot.get("source_url"):
+            logger.info(f"  [{name}] Direct publisher page source changed: {snapshot.get('source_url')}")
+    else:
+        if previous.get("source_type") == "html_scrape" or previous.get("ok") is False:
+            logger.info(f"  ✅ [{name}] RSS feed connection restored; switched back to RSS.")
+        if snapshot.get("fallback_used"):
+            chosen = snapshot.get("source_url", "fallback")
+            reasons = snapshot.get("fallback_errors", [])
+            if previous.get("source_url") != chosen or not previous.get("fallback_used"):
+                reason_text = f" Primary error(s): {'; '.join(reasons[-2:])}." if reasons else ""
+                logger.warning(f"  [{name}] Primary RSS unavailable.{reason_text} Using RSS fallback: {chosen}")
+
+    if snapshot.get("parse_warning"):
+        logger.warning(f"  [{name}] RSS parsed with a warning: {snapshot['parse_warning']}")
+    if snapshot.get("skipped_entries", 0):
+        logger.warning(f"  [{name}] Ignored {snapshot['skipped_entries']} RSS item(s) without a title or link.")
+
+    previous.update({
+        "ok": True,
+        "error": None,
+        "source_url": snapshot.get("source_url"),
+        "fallback_used": bool(snapshot.get("fallback_used")),
+        "source_type": source_type,
+    })
+    health[name] = previous
+
+def scan_and_enqueue(state, snapshots, feed_configs):
+    """אתחול חד-פעמי + FIFO. זיהוי כפילויות לפי GUID, קישור וכותרת."""
+    state.setdefault("seen_guids", {})
+    state.setdefault("feed_article_keys", {})
+    state.setdefault("manual_article_keys", {})
+    state.setdefault("queue", [])
+    state.setdefault("bootstrapped_feeds", [])
+    state.setdefault("bootstrap_complete", False)
+    state.setdefault("in_flight", None)
+
+    bootstrapped = set(state.get("bootstrapped_feeds", []))
+    candidates = []
+    snapshot_by_name = {snapshot["name"]: snapshot for snapshot in snapshots}
+    new_counts = {}
+    duplicate_counts = {"feed_identity": 0, "manual": 0}
+
+    for feed_order, feed_cfg in enumerate(feed_configs):
+        name = feed_cfg["name"]
+        snapshot = snapshot_by_name.get(name)
+        if not snapshot or not snapshot.get("ok"):
+            continue
+
+        entries = snapshot.get("entries", [])
+        if name not in bootstrapped:
+            # מקור ריק/לא זמין לא נחשב מאותחל; מנסים שוב בסריקה הבאה.
+            if not entries:
+                continue
+            dated_entries = [item for item in entries if item.get("published_epoch") is not None]
+            newest = max(dated_entries, key=lambda item: item.get("published_epoch", 0)) if dated_entries else min(
+                entries, key=lambda item: item.get("index", 0)
+            )
+            for item in entries:
+                remember_guid(state, name, item["guid"])
+                remember_feed_article(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
+
+            if manual_article_was_uploaded(
+                state, name, newest["entry"].get("title", ""), newest["entry"].get("link", "")
+            ):
+                duplicate_counts["manual"] += 1
+                logger.info(f"  [{name}] Bootstrap latest article already registered as manually uploaded; skipped duplicate.")
+            else:
+                candidates.append({
+                    **make_queue_item(feed_cfg, newest),
+                    "feed_order": feed_order,
+                    "index": newest.get("index", 0),
+                })
+                logger.info(
+                    f"  [{name}] Bootstrap complete: latest article selected: "
+                    f"{newest['entry'].get('title', '')[:100]}"
+                )
+            bootstrapped.add(name)
+            continue
+
+        seen_before = set(state["seen_guids"].get(name, []))
+        seen_this_scan = set()
+        new_for_feed = 0
+        for item in entries:
+            guid = item["guid"]
+            title = item["entry"].get("title", "")
+            link = item["entry"].get("link", "")
+            if guid in seen_before or guid in seen_this_scan:
+                continue
+
+            # GUIDs עשויים להשתנות בין גרסאות RSS; קישור/כותרת נותנים זיהוי יציב יותר.
+            if feed_article_was_seen(state, name, title, link):
+                remember_guid(state, name, guid)
+                duplicate_counts["feed_identity"] += 1
+                continue
+
+            if manual_article_was_uploaded(state, name, title, link):
+                remember_guid(state, name, guid)
+                remember_feed_article(state, name, title, link)
+                duplicate_counts["manual"] += 1
+                logger.info(f"  [{name}] Skipped manually-uploaded duplicate: {title[:100]}")
+                continue
+
+            candidates.append({
+                **make_queue_item(feed_cfg, item),
+                "feed_order": feed_order,
+                "index": item.get("index", 0),
+            })
+            seen_this_scan.add(guid)
+            remember_guid(state, name, guid)
+            remember_feed_article(state, name, title, link)
+            new_for_feed += 1
+        if new_for_feed:
+            new_counts[name] = new_for_feed
+
+    state["bootstrapped_feeds"] = sorted(bootstrapped)
+    configured_names = {cfg["name"] for cfg in feed_configs}
+    state["bootstrap_complete"] = configured_names.issubset(bootstrapped)
+
+    candidates.sort(key=sort_candidate_key)
+    queue = state.setdefault("queue", [])
+    added = 0
+    reset_count = 0
+    dropped_count = 0
+
+    for candidate in candidates:
+        queue.append(candidate)
+        added += 1
+        if len(queue) >= MAX_QUEUE_SIZE:
+            dropped = len(queue)
+            queue.clear()
+            reset_count += 1
+            dropped_count += dropped
+            logger.warning(
+                f"QUEUE RESET #{reset_count}: waiting queue reached {MAX_QUEUE_SIZE}; "
+                f"cleared {dropped} waiting article(s). Active article is not affected."
+            )
+
+    return {
+        "added": added,
+        "resets": reset_count,
+        "dropped": dropped_count,
+        "new_counts": new_counts,
+        "duplicate_feed_identity": duplicate_counts["feed_identity"],
+        "duplicate_manual": duplicate_counts["manual"],
+    }
+
+
+def load_feed_configs():
+    """מקבל את שני המבנים: {"feeds": [...]} וגם רשימה ישירה [...]."""
+    data = load_json(FEEDS_FILE, {"feeds": []})
+    if isinstance(data, dict):
+        feeds = data.get("feeds", [])
+    elif isinstance(data, list):
+        feeds = data
+    else:
+        feeds = []
+
+    if not isinstance(feeds, list):
+        logger.error("Invalid feeds.json: 'feeds' must be a list.")
+        return []
+
+    valid = []
+    names = set()
+    for index, feed in enumerate(feeds, start=1):
+        if not isinstance(feed, dict):
+            logger.error(f"Feed #{index} is not an object; skipped.")
+            continue
+        name = str(feed.get("name", "")).strip()
+        path = str(feed.get("yemot_path", "")).strip()
+        urls = feed.get("scrape_urls", [])
+        if not isinstance(urls, list):
+            urls = []
+        primary_url = str(feed.get("url", "") or "").strip()
+        if not name or not path or (not primary_url and not urls):
+            logger.error(f"Feed #{index} is incomplete (name/path/url or scrape_urls); skipped.")
+            continue
+        if name in names:
+            logger.error(f"Duplicate feed name '{name}' in feeds.json; the duplicate entry was skipped.")
+            continue
+        names.add(name)
+        normalized = dict(feed)
+        normalized["name"] = name
+        normalized["yemot_path"] = path
+        normalized["url"] = primary_url
+        normalized["scrape_urls"] = [str(u).strip() for u in urls if str(u).strip()]
+        valid.append(normalized)
+
+    if not valid:
+        logger.error("No valid feed sources loaded from feeds.json.")
+    else:
+        logger.info(
+            f"Successfully loaded {len(valid)} feed sources: "
+            + ", ".join(feed["name"] for feed in valid)
+        )
+    if len(valid) != 5:
+        logger.warning(f"Configured {len(valid)} valid source(s); expected 5.")
+    return valid
+
+
+def warn_duplicate_sources(feed_configs):
+    grouped = {}
+    for feed in feed_configs:
+        url = feed.get("url", "").strip()
+        if url:
+            grouped.setdefault(url, []).append(feed)
+    for url, group in grouped.items():
+        if len(group) > 1:
+            names = ", ".join(f"{item.get('name')} -> {item.get('yemot_path')}" for item in group)
+            logger.warning(
+                f"Duplicate RSS URL configured for multiple destinations: {names}. "
+                "The same feed may be uploaded to each destination."
+            )
+
+
+def log_scan_summary(scan_number, snapshots, result, state, configured_count):
+    ok_count = sum(1 for item in snapshots if item.get("ok"))
+    rss_count = sum(1 for item in snapshots if item.get("ok") and item.get("source_type", "rss") == "rss")
+    scrape_count = sum(1 for item in snapshots if item.get("ok") and item.get("source_type") == "html_scrape")
+    waiting = len(state.get("queue", []))
+    retrying = len(state.get("retry_queue", []))
+    bootstrapped = len(state.get("bootstrapped_feeds", []))
+    added = result.get("added", 0)
+    new_counts = result.get("new_counts", {})
+    if new_counts:
+        details = ", ".join(f"{name}: +{count}" for name, count in new_counts.items())
+        logger.info(f"New articles detected: {details}")
+    logger.info(
+        f"Scan #{scan_number:04d} complete: sources {ok_count}/{configured_count} OK "
+        f"(RSS {rss_count}, direct pages {scrape_count}) | "
+        f"+{added} detected | duplicates feed/manual "
+        f"{result.get('duplicate_feed_identity', 0)}/{result.get('duplicate_manual', 0)} | "
+        f"discarded {result.get('dropped', 0)} | resets {result.get('resets', 0)} | "
+        f"waiting {waiting}/{MAX_QUEUE_SIZE} | retry pending {retrying} | "
+        f"bootstrap {bootstrapped}/{configured_count}. Next scan in {SCAN_INTERVAL_SECONDS}s."
+    )
+
+def process_queued_article(item):
+    """מפיק קריינות ומעלה כתבה אחת. נקרא ב-worker יחיד, כך שאין העלאות במקביל."""
+    feed_cfg = item["feed_cfg"]
+    entry = item["entry"]
+    display_name = feed_cfg.get("display_name", feed_cfg["name"])
+    yemot_path = feed_cfg["yemot_path"]
+
+    if manual_file_matches_item(item):
+        logger.info(f"  ⏭️ Manual upload sync: skipped duplicate before processing [{display_name}].")
+        return "manual_duplicate"
+
+    article = download_article_task(feed_cfg, entry)
+    if not article:
+        raise RuntimeError("Could not extract a full article (fetch returned empty text)")
+
+    logger.info(f"  Downloaded: [{display_name}] ({len(article['text'])} chars)")
+
+    # מוודאים שלא יועלה בטעות קובץ WAV ישן במקרה של כשל ביצירה.
+    if os.path.exists(AUDIO_FILE):
+        os.remove(AUDIO_FILE)
+
+    success = generate_structured_audio(article["text"], AUDIO_FILE)
+    if not success:
+        raise RuntimeError("Audio generation failed")
+
+    if manual_file_matches_item(item):
+        logger.info(f"  ⏭️ Manual upload sync: article was registered during processing; Yemot upload skipped [{display_name}].")
+        return "manual_duplicate"
+
+    if DRY_RUN:
+        logger.info(f"  DRY_RUN: audio generated; upload skipped for [{display_name}].")
+        return "dry_run"
+
+    if not YEMOT_TOKEN:
+        raise RuntimeError("Missing YEMOT_PHONE / YEMOT_PASS environment variables")
+
+    response = upload_to_yemot(AUDIO_FILE, yemot_path)
+    if response.get("responseStatus") != "OK":
+        raise RuntimeError(f"Yemot upload failed: {response}")
+    logger.info(f"  ✅ Upload OK: [{display_name}] -> {yemot_path}")
+    return "uploaded"
+
+
+async def scanner_loop(state, state_lock, feed_configs):
+    """סריקה ראשונה מיד, ואז בקצב של 30 שניות בלי לחסום את עובד הקריינות."""
+    scan_number = 0
+    loop = asyncio.get_running_loop()
+    next_scan_at = loop.time()
+
+    while True:
+        scan_number += 1
+        snapshots = []
+        result = {"added": 0, "resets": 0, "dropped": 0, "new_counts": {}}
+        try:
+            snapshots = await asyncio.to_thread(read_all_feeds, feed_configs)
+            async with state_lock:
+                manual_sync = sync_manual_uploads(state)
+                if manual_sync["registered"] or manual_sync["removed_pending"]:
+                    logger.info(
+                        f"Manual upload sync: +{manual_sync['registered']} registered | "
+                        f"{manual_sync['removed_pending']} pending duplicate(s) removed."
+                    )
+                for snapshot in snapshots:
+                    report_feed_health(state, snapshot)
+                result = scan_and_enqueue(state, snapshots, feed_configs)
+                result["manual_sync"] = manual_sync
+                save_json(STATE_FILE, state)
+                log_scan_summary(scan_number, snapshots, result, state, len(feed_configs))
+        except Exception as e:
+            logger.exception(f"Scanner error on scan #{scan_number}: {e}")
+
+        # קצב לפי תחילת סריקה; אם סריקה ארכה מעל 30 שניות, הבאה תתחיל מיד.
+        next_scan_at += SCAN_INTERVAL_SECONDS
+        delay = next_scan_at - loop.time()
+        if delay <= 0:
+            next_scan_at = loop.time()
+            delay = 0
+        await asyncio.sleep(delay)
+
+
+async def choose_next_work(state, state_lock):
+    """FIFO רגיל; ניסיונות חוזרים משתלבים בתור באופן הוגן ולא תוקעים כתבות חדשות."""
+    async with state_lock:
+        if state.get("in_flight") is not None:
+            active = copy.deepcopy(state["in_flight"])
+            return active, len(state.get("queue", [])), bool(active.get("is_retry", False))
+
+        queue = state.setdefault("queue", [])
+        retry_queue = state.setdefault("retry_queue", [])
+        now = int(time.time())
+        due_indices = [
+            index for index, item in enumerate(retry_queue)
+            if int(item.get("retry_after_epoch", 0) or 0) <= now
+        ]
+        due_index = min(
+            due_indices,
+            key=lambda index: int(retry_queue[index].get("retry_after_epoch", 0) or 0),
+        ) if due_indices else None
+
+        processed_since_retry = int(state.get("processed_since_retry", 0))
+        select_retry = due_index is not None and (
+            not queue or processed_since_retry >= RETRY_FAIRNESS_AFTER
+        )
+
+        is_retry = False
+        if select_retry:
+            item = retry_queue.pop(due_index)
+            item.pop("retry_after_epoch", None)
+            is_retry = True
+            item["is_retry"] = True
+        elif queue:
+            item = queue.pop(0)
+            item["is_retry"] = False
+        elif due_index is not None:
+            item = retry_queue.pop(due_index)
+            item.pop("retry_after_epoch", None)
+            is_retry = True
+            item["is_retry"] = True
+        else:
+            return None, len(queue), False
+
+        state["in_flight"] = item
+        save_json(STATE_FILE, state)
+        return copy.deepcopy(item), len(queue), is_retry
+
+
+async def worker_loop(state, state_lock):
+    """עובד יחיד: כתבה אחת בכל פעם; כישלון עובר לניסיון חוזר מתוזמן ולא תוקע את כל התור."""
+    while True:
+        try:
+            item, waiting, is_retry = await choose_next_work(state, state_lock)
+            if item is None:
+                await asyncio.sleep(1)
+                continue
+
+            feed_cfg = item.get("feed_cfg", {})
+            feed_name = feed_cfg.get("display_name", feed_cfg.get("name", "unknown"))
+            guid = item.get("guid")
+            title = item.get("entry", {}).get("title", "")[:100]
+            attempt_text = f" | retry #{int(item.get('attempts', 0))}" if is_retry else ""
+            logger.info(
+                f"Processing [{feed_name}] -> {feed_cfg.get('yemot_path', '?')}"
+                f" | queue waiting: {waiting} | {title}{attempt_text}"
+            )
+
+            process_result = await asyncio.to_thread(process_queued_article, item)
+
+            async with state_lock:
+                active = state.get("in_flight")
+                if active and active.get("guid") == guid:
+                    state["in_flight"] = None
+                if is_retry:
+                    state["processed_since_retry"] = 0
+                else:
+                    state["processed_since_retry"] = int(state.get("processed_since_retry", 0)) + 1
+                save_json(STATE_FILE, state)
+
+            if process_result == "manual_duplicate":
+                logger.info(f"⏭️ Duplicate prevented by manual-upload sync: [{feed_name}] | {title}")
+            elif is_retry:
+                logger.info(f"✅ Retry succeeded: [{feed_name}] | {title}")
+            await asyncio.sleep(1)
+
+        except Exception as e:
+            async with state_lock:
+                active = state.get("in_flight")
+                if active is not None:
+                    active = copy.deepcopy(active)
+                    active["attempts"] = int(active.get("attempts", 0)) + 1
+                    attempts = active["attempts"]
+                    delay = min(RETRY_MAX_SECONDS, RETRY_INITIAL_SECONDS * (2 ** min(attempts - 1, 5)))
+                    active["retry_after_epoch"] = int(time.time()) + delay
+                    active["last_error"] = str(e)[:500]
+                    active["is_retry"] = False
+                    state.setdefault("retry_queue", []).append(active)
+                    feed_name = active.get("feed_cfg", {}).get("display_name", active.get("feed_cfg", {}).get("name", "unknown"))
+                    title = active.get("entry", {}).get("title", "")[:100]
+                    state["in_flight"] = None
+                    save_json(STATE_FILE, state)
+                else:
+                    attempts = 0
+                    delay = RETRY_INITIAL_SECONDS
+                    feed_name = "unknown"
+                    title = ""
+
+            logger.error(
+                f"❌ Processing failed [{feed_name}] (attempt {attempts}); "
+                f"saved for retry in {delay}s. The main queue will continue. "
+                f"{title} | {e}"
+            )
+            await asyncio.sleep(1)
+
+
+async def main_loop():
+    logger.info("=== BOT STARTED: NO GOOGLE NEWS, FIFO QUEUE, MANUAL DEDUPE, 30-SECOND SCAN ===")
+    logger.info(
+        f"Settings: scan={SCAN_INTERVAL_SECONDS}s | waiting queue limit={MAX_QUEUE_SIZE} | "
+        f"article retries=enabled | DRY_RUN={DRY_RUN}"
+    )
+    logger.info(f"State file: {os.path.abspath(STATE_FILE)}")
+    logger.info("Network operations use explicit timeouts; article extraction uses publisher pages and their RSS/card summaries only.")
+    if os.path.normpath(STATE_DIR) == ".":
+        logger.warning(
+            "STATE_DIR is not configured. State is saved in the service's local filesystem; "
+            "Render can clear it after a restart or deploy. For persistent state, attach a Render Persistent Disk "
+            "mounted at /var/data and set STATE_DIR=/var/data."
+        )
+    if DRY_RUN:
+        logger.warning("DRY_RUN is enabled: audio will be generated, but nothing will be uploaded to Yemot.")
+    elif not YEMOT_TOKEN:
+        logger.error("YEMOT_PHONE / YEMOT_PASS are missing; article uploads cannot succeed until they are configured.")
+
+    state = load_json(STATE_FILE, {})
+    if not isinstance(state, dict):
+        logger.warning("state.json did not contain an object; initializing a fresh state.")
+        state = {}
+
+    if not isinstance(state.get("seen_guids"), dict):
+        state["seen_guids"] = {}
+    if not isinstance(state.get("feed_article_keys"), dict):
+        state["feed_article_keys"] = {}
+    if not isinstance(state.get("manual_article_keys"), dict):
+        state["manual_article_keys"] = {}
+    if not isinstance(state.get("queue"), list):
+        logger.warning("Saved queue was invalid; starting with an empty queue.")
+        state["queue"] = []
+    if not isinstance(state.get("retry_queue"), list):
+        logger.warning("Saved retry queue was invalid; starting with an empty retry queue.")
+        state["retry_queue"] = []
+    state["queue"] = [item for item in state["queue"] if isinstance(item, dict) and isinstance(item.get("entry"), dict) and isinstance(item.get("feed_cfg"), dict)]
+    state["retry_queue"] = [item for item in state["retry_queue"] if isinstance(item, dict) and isinstance(item.get("entry"), dict) and isinstance(item.get("feed_cfg"), dict)]
+    if not isinstance(state.get("bootstrapped_feeds"), list):
+        state["bootstrapped_feeds"] = []
+    if not isinstance(state.get("feed_health"), dict):
+        state["feed_health"] = {}
+    if state.get("in_flight") is not None and not isinstance(state.get("in_flight"), dict):
+        state["in_flight"] = None
+    for feed_name, values in list(state["seen_guids"].items()):
+        if not isinstance(values, list):
+            state["seen_guids"][feed_name] = []
+    state.setdefault("bootstrap_complete", False)
+    state.setdefault("processed_since_retry", 0)
+    try:
+        state["processed_since_retry"] = max(0, int(state["processed_since_retry"]))
+    except (TypeError, ValueError):
+        state["processed_since_retry"] = 0
+
+    feeds = load_feed_configs()
+    if not feeds:
+        logger.error("The bot will stay alive but cannot scan until feeds.json contains valid sources.")
+    warn_duplicate_sources(feeds)
+
+    for index, feed in enumerate(feeds, start=1):
+        missing = [field for field in ("name", "yemot_path") if not feed.get(field)]
+        if not feed.get("url") and not feed.get("scrape_urls"):
+            missing.append("url or scrape_urls")
+        if missing:
+            logger.error(f"Feed #{index} is missing required fields: {', '.join(missing)}")
+
+    state_lock = asyncio.Lock()
+    async with state_lock:
+        manual_sync = sync_manual_uploads(state)
+        if manual_sync["registered"] or manual_sync["removed_pending"]:
+            logger.info(
+                f"Startup manual sync: +{manual_sync['registered']} registered | "
+                f"{manual_sync['removed_pending']} pending duplicate(s) removed."
+            )
+        # אם גרסה ישנה השאירה תור בגודל 10 ומעלה, מאפסים רק את הממתינות.
+        if len(state.get("queue", [])) >= MAX_QUEUE_SIZE:
+            dropped = len(state["queue"])
+            state["queue"] = []
+            logger.warning(f"QUEUE RESET on startup: cleared {dropped} waiting article(s) from saved state.")
+        save_json(STATE_FILE, state)
+
+    logger.info(
+        f"Startup state: waiting={len(state.get('queue', []))} | "
+        f"retry pending={len(state.get('retry_queue', []))} | "
+        f"active={'yes' if state.get('in_flight') else 'no'} | "
+        f"bootstrapped={len(state.get('bootstrapped_feeds', []))}/{len(feeds)}"
+    )
+
+    await asyncio.gather(
+        scanner_loop(state, state_lock, feeds),
+        worker_loop(state, state_lock),
+    )
+
+if __name__ == "__main__":
+    asyncio.run(main_loop())

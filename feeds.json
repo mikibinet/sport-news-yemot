@@ -1,0 +1,56 @@
+{
+  "feeds": [
+    {
+      "name": "sport5",
+      "display_name": "ספורט 5",
+      "url": "",
+      "scrape_urls": [
+        "https://homepage.sport5.co.il/",
+        "https://www.sport5.co.il/NewsRoom"
+      ],
+      "scrape_mode": "sport5",
+      "scrape_max_items": 60,
+      "yemot_path": "ivr2:3/2/1/"
+    },
+    {
+      "name": "one",
+      "display_name": "וואן",
+      "url": "https://www.one.co.il/RSS/",
+      "yemot_path": "ivr2:3/2/2/"
+    },
+    {
+      "name": "sport",
+      "display_name": "ספורט כללי",
+      "url": "https://rss.walla.co.il/feed/6",
+      "scrape_urls": [
+        "https://sports.walla.co.il/"
+      ],
+      "scrape_mode": "walla",
+      "scrape_max_items": 60,
+      "yemot_path": "ivr2:3/2/3/"
+    },
+    {
+      "name": "walla_sport",
+      "display_name": "וואלה ספורט",
+      "url": "https://rss.walla.co.il/feed/6",
+      "scrape_urls": [
+        "https://sports.walla.co.il/"
+      ],
+      "scrape_mode": "walla",
+      "scrape_max_items": 60,
+      "yemot_path": "ivr2:3/2/4/"
+    },
+    {
+      "name": "israel_sport",
+      "display_name": "ישראל ספורט",
+      "url": "",
+      "scrape_urls": [
+        "https://isport.co.il/",
+        "https://www.isport.co.il/"
+      ],
+      "scrape_mode": "wordpress",
+      "scrape_max_items": 60,
+      "yemot_path": "ivr2:3/2/5/"
+    }
+  ]
+}

@@ -35,6 +35,14 @@ YEMOT_TOKEN = YEMOT_STATIC_TOKEN or (f"{YEMOT_PHONE}:{YEMOT_PASS}" if YEMOT_PHON
 _CACHED_YEMOT_TOKEN = YEMOT_STATIC_TOKEN
 _LAST_LOGIN_FAIL_AT = 0.0
 
+
+def _yemot_request_error(exc):
+    # Requests' exception strings can include the full URL and its credentials.
+    if isinstance(exc, requests.exceptions.RequestException) and exc.response is not None:
+        return f"HTTP {exc.response.status_code}"
+    return type(exc).__name__
+
+
 def get_yemot_token(force_refresh=False):
     global _CACHED_YEMOT_TOKEN, _LAST_LOGIN_FAIL_AT
     if YEMOT_STATIC_TOKEN:
@@ -58,11 +66,11 @@ def get_yemot_token(force_refresh=False):
             _CACHED_YEMOT_TOKEN = data["token"]
             logger.info("Yemot Login API succeeded; session token cached.")
             return _CACHED_YEMOT_TOKEN
+    except requests.exceptions.RequestException as exc:
         _LAST_LOGIN_FAIL_AT = time.time()
-        raise RuntimeError(f"Yemot Login API failed: {data}")
-    except Exception as e:
-        _LAST_LOGIN_FAIL_AT = time.time()
-        raise
+        raise RuntimeError(f"Yemot Login API failed: {_yemot_request_error(exc)}") from None
+    _LAST_LOGIN_FAIL_AT = time.time()
+    raise RuntimeError("Yemot Login API did not return a session token")
 
 # אפשר להגדיר ב-Render STATE_DIR=/var/data כאשר מחובר Persistent Disk.
 # ללא משתנה כזה הקבצים נשמרים בתיקיית הפרויקט, כפי שהיה עד עכשיו.
@@ -624,7 +632,7 @@ def cleanup_yemot_folder(yemot_path):
         r.raise_for_status()
         data = r.json()
         if data.get("responseStatus") != "OK":
-            logger.warning(f"Yemot folder listing was not OK for {yemot_path}: {data}")
+            logger.warning("Yemot did not confirm folder listing for %s", yemot_path)
             return
         files = data.get("files", []) or data.get("list", []) or data.get("items", [])
         if isinstance(files, dict) and "file" in files:
@@ -646,17 +654,21 @@ def cleanup_yemot_folder(yemot_path):
                 result.raise_for_status()
                 deleted += 1
             logger.info(f"Yemot cleanup: removed {deleted} old audio file(s) from {yemot_path}.")
-    except Exception as e:
-        logger.warning(f"Yemot folder cleanup failed for {yemot_path}; upload will continue: {e}")
+    except Exception as exc:
+        logger.warning("Yemot folder cleanup failed for %s (%s); upload will continue",
+                       yemot_path, _yemot_request_error(exc))
 
 def upload_to_yemot(file_path, yemot_path):
     cleanup_yemot_folder(yemot_path)
     with open(file_path, "rb") as f:
         files = {"file": (os.path.basename(file_path), f, "audio/wav")}
         params = {"token": get_yemot_token(), "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
-        r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
-        r.raise_for_status()
-        res = r.json()
+        try:
+            r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
+            r.raise_for_status()
+            res = r.json()
+        except requests.exceptions.RequestException as exc:
+            raise RuntimeError(f"Yemot UploadFile failed: {_yemot_request_error(exc)}") from None
         if res.get("responseStatus") != "OK" and not YEMOT_STATIC_TOKEN:
             global _CACHED_YEMOT_TOKEN
             _CACHED_YEMOT_TOKEN = ""
@@ -1525,7 +1537,7 @@ def process_queued_article(item):
 
     response = upload_to_yemot(AUDIO_FILE, yemot_path)
     if response.get("responseStatus") != "OK":
-        raise RuntimeError(f"Yemot upload failed: {response}")
+        raise RuntimeError(f"Yemot did not confirm upload to {yemot_path}")
     logger.info(f"  ✅ Upload OK: [{display_name}] -> {yemot_path}")
     return "uploaded"
 
@@ -1815,10 +1827,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-feed", metavar="NAME", help="Read a source and prepare its latest article without uploading")
     parser.add_argument("--check-yemot", action="store_true", help="Also check read access to the destination folder")
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.check_feed:
         sys.exit(check_feed(args.check_feed, args.check_yemot))
     if args.check_yemot:
         parser.error("--check-yemot requires --check-feed")
-    asyncio.run(main_loop())
+    if os.environ.get("RENDER_SERVICE_TYPE") == "web" and not args.worker:
+        from keep_alive import run_web_service
+
+        run_web_service()
+    else:
+        asyncio.run(main_loop())
 

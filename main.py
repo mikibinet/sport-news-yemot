@@ -1,4 +1,4 @@
-﻿from array import array
+from array import array
 import wave
 import os
 import re
@@ -131,23 +131,191 @@ def save_json(path, data):
         os.fsync(f.fileno())
     os.replace(temp_path, path)
 
+HEBREW_LETTERS = "א-ת"
+HEBREW_MARKS = "\u05b0-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
+HORIZONTAL_SPACE = r"[^\S\r\n]"
+SPEECH_PUNCTUATION = str.maketrans({
+    "׳": "'", "’": "'", "‘": "'", "ʼ": "'", "`": "'", "＇": "'",
+    "״": '"', "“": '"', "”": '"', "„": '"', "＂": '"',
+    "\u200e": None, "\u200f": None, "\u061c": None, "\u202a": None,
+    "\u202b": None, "\u202c": None, "\u202d": None, "\u202e": None,
+    "\u2066": None, "\u2067": None, "\u2068": None, "\u2069": None,
+})
+
+HEBREW_MONTHS = (
+    "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט",
+    "ספטמבר", "אוקטובר", "נובמבר", "דצמבר",
+)
+HEBREW_MONTH_NUMBERS = {month: index for index, month in enumerate(HEBREW_MONTHS, 1)}
+HEBREW_MONTH_NUMBERS["מרס"] = 3
+ENGLISH_MONTH_NUMBERS = {
+    name: number
+    for number, month in enumerate(
+        ("January", "February", "March", "April", "May", "June", "July",
+         "August", "September", "October", "November", "December"),
+        1,
+    )
+    for name in (month.lower(), month[:3].lower())
+}
+ENGLISH_MONTH_NUMBERS["sept"] = 9
+MALE_NUMBERS = ("", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה")
+FEMALE_NUMBERS = ("", "אחת", "שתיים", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע", "עשר")
+TENS = ("", "", "עשרים", "שלושים", "ארבעים", "חמישים", "שישים", "שבעים", "שמונים", "תשעים")
+
+_DAY = r"[0-9]{1,2}"
+_YEAR = r"[0-9]{4}"
+_SPACE = HORIZONTAL_SPACE + "*"
+_GAP = HORIZONTAL_SPACE + "+"
+_DATE_PREFIX = rf"(?<!\w)(?<![0-9][./-])(?:(?P<prefix>ו?[בלמכש]|[וה]){_SPACE}(?:[-־]{_SPACE})?)?"
+_DATE_END = r"(?!\w|[./-][^\S\r\n]*[0-9])"
+_DATE_CUE = re.compile(r"(?:^|\W)(?:בתאריך|לתאריך|מתאריך|התאריך|תאריך|ביום|מיום|עד יום)[ \t]*:?[ \t]*$")
+_EVENT_CUE = re.compile(r"(?:^|\W)(?:ייערך|תיערך|יתקיים|תתקיים|ייערכו|יתקיימו|נקבע|נקבעה|נקבעו)[ \t]+$")
+_NUMERIC_DATE = re.compile(
+    rf"{_DATE_PREFIX}(?:"
+    rf"(?P<iso_year>{_YEAR})(?P<iso_separator>[-/])(?P<iso_month>{_DAY})(?P=iso_separator)(?P<iso_day>{_DAY})"
+    rf"|(?P<day>{_DAY}){_SPACE}(?P<separator>[./-]){_SPACE}(?P<month>{_DAY})"
+    rf"(?:{_SPACE}(?P=separator){_SPACE}(?P<year>{_YEAR}|[0-9]{{2}}))?"
+    rf"){_DATE_END}"
+)
+_HEBREW_MONTH_PATTERN = "|".join(HEBREW_MONTH_NUMBERS)
+_ENGLISH_MONTH_PATTERN = "|".join(sorted(ENGLISH_MONTH_NUMBERS, key=len, reverse=True))
+_NAMED_DATE = re.compile(
+    rf"{_DATE_PREFIX}(?:"
+    rf"(?P<he_day>{_DAY}){_SPACE}(?:בחודש{_GAP}|[בל][-־]?{_SPACE})?"
+    rf"(?P<he_month>{_HEBREW_MONTH_PATTERN})(?:{_GAP}(?:בשנת{_GAP})?(?P<he_year>{_YEAR}))?"
+    rf"|(?P<en_day>{_DAY})(?:st|nd|rd|th)?{_GAP}"
+    rf"(?P<en_month>{_ENGLISH_MONTH_PATTERN})(?:(?:\.,?|,)?{_GAP}(?P<en_year>{_YEAR}))?"
+    rf"|(?P<us_month>{_ENGLISH_MONTH_PATTERN})\.?{_GAP}"
+    rf"(?P<us_day>{_DAY})(?:st|nd|rd|th)?(?:(?:,{_SPACE}|{_GAP})(?P<us_year>{_YEAR}))?"
+    rf"){_DATE_END}",
+    re.IGNORECASE,
+)
+
+_ACRONYM = re.compile(
+    rf"(?<!\w)(?:(?P<prefix>[ובכלמשה]{{1,3}})[-־])?(?P<token>"
+    rf"[{HEBREW_LETTERS}]+[\"][{HEBREW_LETTERS}]+"
+    rf"|[{HEBREW_LETTERS}]+'|י[-־]ם|[A-Z]{{2,5}})(?!\w)"
+)
+_STANDALONE_PREFIX = re.compile(
+    rf"(?<![\w'{HEBREW_MARKS}])"
+    rf"(?:[ובכלמשה][{HEBREW_MARKS}]*(?:{_GAP}[-־]?{_SPACE}|[-־]{_SPACE}))+"
+    rf"(?=[{HEBREW_LETTERS}])"
+)
+
+
 def expand_acronyms(text):
-    if not text: return text
     def replace_token(match):
-        token = match.group(0)
-        norm = token.replace("״", '"').replace("׳", "'")
-        return CORE_ACRONYMS.get(norm, token)
-    pattern = re.compile(r'(?:[\u0590-\u05FF]+["״][\u0590-\u05FF]+|[\u0590-\u05FF]+[\'׳]|\b[A-Z]{2,5}\b)')
-    return pattern.sub(replace_token, text)
+        token = match["token"].replace("־", "-")
+        spoken = CORE_ACRONYMS.get(token)
+        if spoken is not None:
+            return (match["prefix"] or "") + spoken
+
+        # Hebrew acronyms can already contain attached prefix letters, such as בצה"ל.
+        if match["prefix"] is None:
+            for index in range(1, min(3, len(token) - 1) + 1):
+                prefix = token[:index]
+                if prefix[-1] not in "ובכלמשה":
+                    break
+                spoken = CORE_ACRONYMS.get(token[index:])
+                if spoken is not None:
+                    return prefix + spoken
+        return match[0]
+
+    return _ACRONYM.sub(replace_token, text)
+
+
+def _spoken_number_below_hundred(number, masculine):
+    units = MALE_NUMBERS if masculine else FEMALE_NUMBERS
+    if number <= 10:
+        return units[number]
+    if number < 20:
+        unit = "שְׁנֵים" if masculine and number == 12 else units[number - 10]
+        return f"{unit} {'עשר' if masculine else 'עשרה'}"
+    tens, unit = divmod(number, 10)
+    return TENS[tens] + (f" ו{units[unit]}" if unit else "")
+
+
+def _spoken_year(year):
+    thousands, remainder = divmod(year, 1000)
+    hundreds, tail = divmod(remainder, 100)
+    thousands_words = ("", "אלף", "אלפיים", "שלושת אלפים", "ארבעת אלפים",
+                       "חמשת אלפים", "ששת אלפים", "שבעת אלפים", "שמונת אלפים", "תשעת אלפים")
+    hundreds_words = ("", "מאה", "מאתיים", "שלוש מאות", "ארבע מאות",
+                      "חמש מאות", "שש מאות", "שבע מאות", "שמונה מאות", "תשע מאות")
+    parts = [thousands_words[thousands]]
+    if hundreds:
+        parts.append(hundreds_words[hundreds])
+    if tail:
+        connector = "ו" if tail <= 10 and (thousands or hundreds) else ""
+        parts.append(connector + _spoken_number_below_hundred(tail, masculine=False))
+    return " ".join(part for part in parts if part)
+
+
+def _spoken_date(day, month, year, prefix):
+    try:
+        datetime(year if year is not None else 2000, month, day)
+    except ValueError:
+        return None
+
+    # Examples: ב-10/12 -> בעשרה בדצמבר, ו-10/12 -> ועשרה בדצמבר.
+    prefix = {"ש": "שב", "וש": "ושב"}.get(prefix, prefix) or ""
+    spoken = f"{prefix}{_spoken_number_below_hundred(day, masculine=True)} ב{HEBREW_MONTHS[month - 1]}"
+    return f"{spoken} {_spoken_year(year)}" if year is not None else spoken
+
+
+def _replace_numeric_date(match):
+    before = match.string[max(0, match.start() - 40):match.start()]
+    has_date_cue = _DATE_CUE.search(before) is not None
+    follows_event = match["prefix"] in ("ב", "וב") and _EVENT_CUE.search(before) is not None
+    if match["iso_year"]:
+        day, month, year = (int(match[key]) for key in ("iso_day", "iso_month", "iso_year"))
+    else:
+        day, month = int(match["day"]), int(match["month"])
+        year_text = match["year"]
+        if year_text is None and match["separator"] != "/" and not (has_date_cue or follows_event):
+            return match[0]
+        year = int(year_text) if year_text is not None else None
+        if year_text is not None and len(year_text) == 2:
+            year += 2000 if year <= 69 else 1900
+
+    return _spoken_date(day, month, year, match["prefix"]) or match[0]
+
+
+def _replace_named_date(match):
+    if match["he_day"]:
+        day = int(match["he_day"])
+        month = HEBREW_MONTH_NUMBERS[match["he_month"].lower()]
+        year_text = match["he_year"]
+    elif match["en_day"]:
+        day = int(match["en_day"])
+        month = ENGLISH_MONTH_NUMBERS[match["en_month"].lower()]
+        year_text = match["en_year"]
+    else:
+        day = int(match["us_day"])
+        month = ENGLISH_MONTH_NUMBERS[match["us_month"].lower()]
+        year_text = match["us_year"]
+
+    year = int(year_text) if year_text is not None else None
+    return _spoken_date(day, month, year, match["prefix"]) or match[0]
+
 
 def clean_for_tts(text):
-    if not text: return ""
-    text = re.sub(r'http\S+', '', text)
+    if not text:
+        return ""
+    text = unicodedata.normalize("NFC", html.unescape(text)).translate(SPEECH_PUNCTUATION)
+    text = re.sub(r"https?://[^\s<>\"']+?(?=[,.!?;:]*[\s<>\"']|[,.!?;:]*$)", "", text, flags=re.IGNORECASE)
+    text = _NUMERIC_DATE.sub(_replace_numeric_date, text)
+    text = _NAMED_DATE.sub(_replace_named_date, text)
     text = expand_acronyms(text)
-    text = re.sub(r'[^\u0590-\u05FFa-zA-Z0-9\s.,?!:;\n]', ' ', text)
-    text = re.sub(r'\n+', '\n', text)
-    text = re.sub(r'[ \t]+', ' ', text)
+    text = _STANDALONE_PREFIX.sub(lambda match: re.sub(r"[\s־-]+", "", match[0]), text)
+    text = re.sub(rf'(?<=[{HEBREW_LETTERS}{HEBREW_MARKS}])"(?=[{HEBREW_LETTERS}])', "", text)
+    text = text.replace("'", "")
+    text = re.sub(r"(?<![0-9])[/-]|[/-](?![0-9])", " ", text)
+    text = re.sub(rf"[^\u05d0-\u05ea{HEBREW_MARKS}a-zA-Z0-9\s.,?!:;/\-]", " ", text)
+    text = re.sub(r" *[\r\n]+[ \r\n\t]*", "\n", text)
+    text = re.sub(HORIZONTAL_SPACE + "+", " ", text)
     return text.strip()
+
 
 def _clean_html_text(value):
     if not value:
@@ -168,7 +336,7 @@ def fetch_full_article(url, fallback_summary=""):
     if host == google_news_host or host.endswith("." + google_news_host):
         logger.warning("Skipped Google News redirect URL; this project does not use Google News.")
         if len(fallback_summary.strip()) >= 100:
-            return clean_for_tts(fallback_summary), "feed_summary"
+            return fallback_summary.strip(), "feed_summary"
         return None, "google_news_link_skipped"
 
     direct_error = None
@@ -182,7 +350,7 @@ def fetch_full_article(url, fallback_summary=""):
                 include_links=False,
             )
             if extracted and len(extracted.strip()) > 250:
-                return clean_for_tts(extracted), "article_page"
+                return extracted.strip(), "article_page"
 
             # גיבוי מתוך HTML ציבורי של אותו אתר – בלי Google News/Proxy.
             soup = BeautifulSoup(response.content, "html.parser")
@@ -196,7 +364,7 @@ def fetch_full_article(url, fallback_summary=""):
                     ]
                     candidate = "\n".join(paragraphs)
                     if len(candidate) > 250:
-                        return clean_for_tts(candidate), "article_html"
+                        return candidate.strip(), "article_html"
 
             # תיאור OpenGraph / meta description – שימוש רק אם הוא ארוך מספיק.
             for selector in (
@@ -207,7 +375,7 @@ def fetch_full_article(url, fallback_summary=""):
                 tag = soup.select_one(selector)
                 content = tag.get("content", "").strip() if tag else ""
                 if len(content) >= 100:
-                    return clean_for_tts(content), "meta_description"
+                    return content.strip(), "meta_description"
             direct_error = "HTTP 200 but no usable article body or metadata"
         else:
             direct_error = f"HTTP {response.status_code}"
@@ -217,7 +385,7 @@ def fetch_full_article(url, fallback_summary=""):
         direct_error = f"extract error: {type(exc).__name__}: {str(exc)[:160]}"
 
     # אם האתר חוסם קריאת כתבה מלאה, משתמשים בתקציר שהגיע באותו RSS/כרטיס כתבה.
-    summary = clean_for_tts(_clean_html_text(fallback_summary))
+    summary = _clean_html_text(fallback_summary)
     if len(summary) >= 100:
         logger.warning(f"Direct article extraction unavailable ({direct_error}); using publisher summary instead.")
         return summary, "publisher_summary"
@@ -239,7 +407,8 @@ def download_article_task(feed_cfg, entry):
     if body_source != "article_page":
         logger.info(f"  Article text source: {body_source}")
 
-    full_text = f"{title}.\n{body}"
+    title_end = "" if not title or title.endswith((".", "!", "?", ":")) else "."
+    full_text = f"{title}{title_end}\n{body}"
     if len(full_text) > MAX_TEXT_CHARS:
         cut = full_text[:MAX_TEXT_CHARS]
         last_dot = cut.rfind(".")
@@ -334,11 +503,11 @@ def ensure_silence_file(silence_path, duration=LINE_PAUSE_SECONDS):
         raise RuntimeError("FFmpeg timed out while creating silence file") from exc
 
 def generate_structured_audio(text, output_file):
-    text = re.sub(r'\s+', ' ', text).strip()
+    text = clean_for_tts(text)
     if not text: return False
     
     # === התיקון: בדיקה שיש טקסט קריא (עברית או אנגלית) ===
-    if not re.search(r'[\u0590-\u05FFa-zA-Z]', text):
+    if not re.search(r'[א-תa-zA-Z]', text):
         logger.warning("  -> No readable text (Hebrew/English) found after cleaning. Skipping.")
         return False
     
@@ -346,7 +515,7 @@ def generate_structured_audio(text, output_file):
     if not chunks: return False
 
     # בדיקה נוספת: לוודא שיש לפחות צ'אנק אחד עם תוכן ממשי
-    valid_chunks = [c for c in chunks if re.search(r'[\u0590-\u05FFa-zA-Z]', c)]
+    valid_chunks = [c for c in chunks if re.search(r'[א-תa-zA-Z]', c)]
     if not valid_chunks:
         logger.warning("  -> All text chunks are invalid. Skipping.")
         return False

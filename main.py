@@ -118,17 +118,6 @@ def publisher_headers(url, accept):
     return HEADERS
 
 
-CORE_ACRONYMS = {
-    'רה"מ': "ראש הממשלה", 'רמטכ"ל': "ראש המטה הכללי", 'שב"כ': "שירות הביטחון הכללי",
-    'צה"ל': "צבא הגנה לישראל", 'ח"כ': "חבר כנסת", 'ארה"ב': "ארצות הברית",
-    'מפכ"ל': "המפקח הכללי", 'קמ"ש': "קילומטר לשעה", 'ש"ח': "שקלים חדשים",
-    'מד"א': "מגן דוד אדום", 'מג"ב': "משמר הגבול", 'ת"א': "תל אביב",
-    'י-ם': "ירושלים", 'ב"ש': "באר שבע", 'פ"ת': "פתח תקווה", 'ר"ג': "רמת גן",
-    'מנכ"ל': "מנהל כללי", 'יו"ר': "יושב ראש", 'עו"ד': "עורך דין",
-    'ד"ר': "דוקטור", 'פרופ\'': "פרופסור", 'מע"מ': "מס ערך מוסף",
-    'NBA': "אן בי איי", 'MVP': "אם וי פי", 'VAR': "ואר", 'FIFA': "פיפא"
-}
-
 def load_json(path, default):
     if not os.path.exists(path):
         return default
@@ -150,6 +139,103 @@ def save_json(path, data):
         f.flush()
         os.fsync(f.fileno())
     os.replace(temp_path, path)
+
+SPONSORED = re.compile(
+    r"(?<!\w)(?:תוכן\s+(?:ממומן|שיווקי|פרסומי)|כתבה\s+(?:ממומנת|שיווקית|פרסומית)|"
+    r"(?:בשיתוף|בחסות|במימון)(?=\s)|ממומ(?:ן|נת|נים|נות)|פרסומת|פרסומי(?:ת)?|שיווקי(?:ת)?|מודעה|"
+    r"sponsored|advertorial|paid[- _]?(?:content|partnership)|branded[- _]?content|commercial)(?!\w)",
+    re.IGNORECASE,
+)
+LIVE = re.compile(
+    r"(?<!\w)(?:מבזק(?:ים|י)?|עדכונ(?:ים|י)\s+(?:חיים|שוטפים|בזמן אמת)|עדכון\s+שוטף|כתבה\s+מתעדכנת|"
+    r"(?:סיקור|דיווח|שידור)\s+חי|דקה\s+אחר\s+דקה|כל\s+העדכונים|דיווחים?\s+מתעדכנ(?:ים|ת)|live[-_ ]?blog(?:posting)?|"
+    r"live[-_ ]?updates?|breaking[-_ ]?news|ticker|updates[-_ ]?feed)(?!\w)",
+    re.IGNORECASE,
+)
+SERIAL_PATH = re.compile(r"(?:^|[/_-])(?:live(?:blog|id)?|mivzak(?:im)?|breaking|ticker|day-[0-9]{2,})(?:[/_.-]|$)", re.I)
+SPONSORED_NODES = (
+    '[data-sponsored="true"], [data-content-type="sponsored"], '
+    '[class*="sponsored-label" i], [class*="sponsorLabel" i], [class*="commercial-label" i], '
+    '[class*="sponsoredBadge" i], [class*="marketingLabel" i], [class*="sponsoredDisclosure" i]'
+)
+STANDALONE_DISCLOSURE = re.compile(r"^(?:תוכן ממומן|כתבה ממומנת|תוכן שיווקי|פרסומת|מודעה)(?:$|\s*[:|–-])")
+
+
+class FilteredArticle(Exception):
+    """Known non-editorial or live item, so the worker should not retry it."""
+
+
+def _story_filter(title="", summary="", labels=(), link=""):
+    if SPONSORED.search(" ".join((title, summary, *labels))):
+        return "sponsored or promotional"
+    if (LIVE.search(" ".join((title, *labels))) or SERIAL_PATH.search(urlsplit(link).path)
+            or any(label.strip().casefold() in {"live", "מתעדכן", "מתעדכנת"} for label in labels)
+            or re.search(r"(?:^|[|–:])\s*(?:מתעדכן|מתעדכנת|מתעדכנים)(?!\w)", title)):
+        return "brief or live updates"
+    return ""
+
+
+def _entry_filter(entry):
+    return _story_filter(entry.get("title", ""), entry.get("summary", ""),
+                         entry.get("labels") or (), entry.get("link", ""))
+
+
+def _article_filter(soup, url):
+    meta = [node for node in soup.select("meta[content]")]
+    labels = []
+    for node in meta:
+        key = node.get("property") or node.get("name") or node.get("itemprop")
+        if key in {"article:section", "article:tag", "category", "dmp-category", "og:type",
+                   "og:title", "og:description", "description", "article:type"}:
+            labels.append(node["content"])
+    for script in soup.select('script[type="application/ld+json"]'):
+        try:
+            data = json.loads(script.get_text())
+        except (TypeError, ValueError):
+            continue
+        graph = data if isinstance(data, list) else [data]
+        if isinstance(data, dict) and isinstance(data.get("@graph"), list):
+            graph = [data, *data["@graph"]]
+        for item in graph:
+            if not isinstance(item, dict):
+                continue
+            schema_types = item.get("@type", "")
+            types = schema_types if isinstance(schema_types, list) else [schema_types]
+            if any(LIVE.search(str(schema_type)) for schema_type in types):
+                return "brief or live updates"
+            if any(isinstance(schema_type, str) and schema_type.endswith("Article") for schema_type in types):
+                labels.extend(str(item[key]) for key in ("articleSection", "headline", "description")
+                              if item.get(key))
+                if item.get("sponsor"):
+                    return "sponsored or promotional"
+    reason = _story_filter(labels=labels, link=url)
+    if reason:
+        return reason
+    article = soup.select_one("[itemprop='articleBody'], article, main") or soup
+    if article.select_one(SPONSORED_NODES):
+        return "sponsored or promotional"
+    paragraphs = [_clean_html_text(node.get_text(" ", strip=True)) for node in article.select("p")[:20]]
+    if any(STANDALONE_DISCLOSURE.search(text) for text in paragraphs[:8]):
+        return "sponsored or promotional"
+    labels_at_top = article.select("header span, header p, h1 + p, h1 + div, [class*='byline' i]")[:16]
+    if any(len(text) <= 115 and SPONSORED.search(text)
+           for text in (node.get_text(" ", strip=True) for node in labels_at_top)):
+        return "sponsored or promotional"
+    if sum(bool(re.match(r"^\d{1,2}:\d{2}\s*(?:[-–—|]|$)", text)) for text in paragraphs) >= 3:
+        return "brief or live updates"
+    return ""
+
+
+CORE_ACRONYMS = {
+    'רה"מ': "ראש הממשלה", 'רמטכ"ל': "ראש המטה הכללי", 'שב"כ': "שירות הביטחון הכללי",
+    'צה"ל': "צבא הגנה לישראל", 'ח"כ': "חבר כנסת", 'ארה"ב': "ארצות הברית",
+    'מפכ"ל': "המפקח הכללי", 'קמ"ש': "קילומטר לשעה", 'ש"ח': "שקלים חדשים",
+    'מד"א': "מגן דוד אדום", 'מג"ב': "משמר הגבול", 'ת"א': "תל אביב",
+    'י-ם': "ירושלים", 'ב"ש': "באר שבע", 'פ"ת': "פתח תקווה", 'ר"ג': "רמת גן",
+    'מנכ"ל': "מנהל כללי", 'יו"ר': "יושב ראש", 'עו"ד': "עורך דין",
+    'ד"ר': "דוקטור", 'פרופ\'': "פרופסור", 'מע"מ': "מס ערך מוסף",
+    'NBA': "אן בי איי", 'MVP': "אם וי פי", 'VAR': "ואר", 'FIFA': "פיפא"
+}
 
 HEBREW_LETTERS = "א-ת"
 HEBREW_MARKS = "\u05b0-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
@@ -362,12 +448,15 @@ def _israel_sport_article(url, source_id):
     if content.get("protected"):
         return None
     soup = BeautifulSoup(content.get("rendered", ""), "html.parser")
+    reason = _article_filter(soup, url)
+    if reason:
+        raise FilteredArticle(reason)
     paragraphs = [node.get_text(" ", strip=True) for node in soup.find_all("p") if not node.find_parent("figure")]
     body = "\n".join(paragraph for paragraph in paragraphs if paragraph)
     return body or None
 
 
-def fetch_full_article(url, fallback_summary="", source_id=""):
+def fetch_full_article(url, source_id=""):
     """מנסה לקרוא את הכתבה ישירות מהאתר. אין Google News ואין שירות תיווך."""
     if not url:
         logger.warning("Article has no link; cannot download full text.")
@@ -378,8 +467,6 @@ def fetch_full_article(url, fallback_summary="", source_id=""):
     google_news_host = "news" + ".google.com"
     if host == google_news_host or host.endswith("." + google_news_host):
         logger.warning("Skipped Google News redirect URL; this project does not use Google News.")
-        if len(fallback_summary.strip()) >= 100:
-            return fallback_summary.strip(), "feed_summary"
         return None, "google_news_link_skipped"
 
     direct_error = None
@@ -387,6 +474,10 @@ def fetch_full_article(url, fallback_summary="", source_id=""):
         response = requests.get(url, headers=publisher_headers(url, "text/html, */*"),
                                 timeout=(8, 22), allow_redirects=True)
         if response.status_code == 200:
+            soup = BeautifulSoup(response.content, "html.parser")
+            reason = _article_filter(soup, getattr(response, "url", "") or url)
+            if reason:
+                raise FilteredArticle(reason)
             extracted = trafilatura.extract(
                 response.text,
                 include_comments=False,
@@ -397,7 +488,6 @@ def fetch_full_article(url, fallback_summary="", source_id=""):
                 return extracted.strip(), "article_page"
 
             # גיבוי מתוך HTML ציבורי של אותו אתר – בלי Google News/Proxy.
-            soup = BeautifulSoup(response.content, "html.parser")
             for selector in ("article", "[itemprop='articleBody']", "main"):
                 node = soup.select_one(selector)
                 if node:
@@ -410,19 +500,11 @@ def fetch_full_article(url, fallback_summary="", source_id=""):
                     if len(candidate) > 250:
                         return candidate.strip(), "article_html"
 
-            # תיאור OpenGraph / meta description – שימוש רק אם הוא ארוך מספיק.
-            for selector in (
-                'meta[property="og:description"]',
-                'meta[name="description"]',
-                'meta[name="twitter:description"]',
-            ):
-                tag = soup.select_one(selector)
-                content = tag.get("content", "").strip() if tag else ""
-                if len(content) >= 100:
-                    return content.strip(), "meta_description"
-            direct_error = "HTTP 200 but no usable article body or metadata"
+            direct_error = "HTTP 200 but no usable article body"
         else:
             direct_error = f"HTTP {response.status_code}"
+    except FilteredArticle:
+        raise
     except requests.exceptions.RequestException as exc:
         direct_error = f"request error: {type(exc).__name__}: {str(exc)[:160]}"
     except Exception as exc:
@@ -436,12 +518,6 @@ def fetch_full_article(url, fallback_summary="", source_id=""):
         except (requests.exceptions.RequestException, ValueError, AttributeError, TypeError, KeyError) as exc:
             logger.info("Israel Sport article API unavailable (%s)", type(exc).__name__)
 
-    # כאשר הכתבה המלאה אינה זמינה, משתמשים בתקציר של המפרסם.
-    summary = _clean_html_text(fallback_summary)
-    if len(summary) >= 100:
-        logger.warning(f"Direct article extraction unavailable ({direct_error}); using publisher summary instead.")
-        return summary, "publisher_summary"
-
     logger.warning(f"Could not extract article text ({direct_error}); article will be retried.")
     return None, "unavailable"
 
@@ -453,14 +529,16 @@ def download_article_task(feed_cfg, entry):
         logger.warning(f"Article has no URL: {title[:100]}")
         return None
 
-    body, body_source = fetch_full_article(link, entry.get("summary", ""), source_id=guid)
+    reason = _entry_filter(entry)
+    if reason:
+        raise FilteredArticle(reason)
+    body, body_source = fetch_full_article(link, source_id=guid)
     if not body:
         return None
     if body_source != "article_page":
         logger.info(f"  Article text source: {body_source}")
 
-    title_end = "" if not title or title.endswith((".", "!", "?", ":")) else "."
-    full_text = f"{title}{title_end}\n{body}"
+    full_text = body
     if len(full_text) > MAX_TEXT_CHARS:
         cut = full_text[:MAX_TEXT_CHARS]
         last_dot = cut.rfind(".")
@@ -688,6 +766,7 @@ def normalize_feed_entry(entry, index):
             raw_summary = ""
     summary = _clean_html_text(raw_summary)[:2500]
 
+    labels = [_clean_html_text(tag.get("term", "")) for tag in entry.get("tags", []) if isinstance(tag, dict)]
     published_struct = entry.get("published_parsed") or entry.get("updated_parsed")
     published_epoch = None
     if published_struct:
@@ -697,7 +776,7 @@ def normalize_feed_entry(entry, index):
             published_epoch = None
 
     return {
-        "entry": {"id": str(raw_guid), "link": link, "title": title, "summary": summary},
+        "entry": {"id": str(raw_guid), "link": link, "title": title, "summary": summary, "labels": labels},
         "guid": str(raw_guid),
         "published_epoch": published_epoch,
         "index": index,
@@ -873,25 +952,20 @@ def scrape_site_listing(feed_cfg):
                 if mode == "wordpress":
                     card = anchor.find_parent(class_=["post-item", "grid-item"]) or anchor.find_parent("article")
                     published_epoch = _card_datetime(anchor, boundary=card) if card else None
-                    summary_nodes = [card] if card else []
                 else:
+                    card = anchor.find_parent(["article", "li"]) or anchor.find_parent(
+                        class_=re.compile(r"(?:^|[-_])(?:card|story|post-item)(?:$|[-_])", re.I)
+                    )
                     published_epoch = _card_datetime(anchor)
-                    summary_nodes = [anchor, *list(anchor.parents)[:4]]
-                summary = ""
-                for parent in summary_nodes:
-                    if getattr(parent, "name", None) is None:
-                        continue
-                    paragraphs = [
-                        p.get_text(" ", strip=True)
-                        for p in parent.find_all("p", limit=3)
-                        if len(p.get_text(" ", strip=True)) > 35
-                    ]
-                    if paragraphs:
-                        summary = " ".join(paragraphs)[:1800]
-                        break
+                paragraphs = [node.get_text(" ", strip=True) for node in card.select("p")[:3]] if card else []
+                summary = " ".join(paragraphs)[:1800]
+                label_nodes = (card or anchor).select(
+                    '[class*="badge" i], [class*="category" i], [class*="label" i]'
+                )
+                labels = [node.get_text(" ", strip=True) for node in label_nodes if len(node.get_text(" ", strip=True)) <= 70]
                 guid = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
                 candidates.append({
-                    "entry": {"id": guid, "link": absolute_url, "title": title, "summary": summary},
+                    "entry": {"id": guid, "link": absolute_url, "title": title, "summary": summary, "labels": labels},
                     "guid": guid,
                     "published_epoch": published_epoch,
                     # DOM order בדרך כלל חדש לישן; נשמר כפי שהופיע בעמוד.
@@ -1106,7 +1180,7 @@ def feed_article_was_seen(state, feed_name, title, url):
 
 
 def register_manual_article(state, title, url="", feed_name=None, registered_at=None):
-    """רושם העלאה ידנית. ללא feed_name היא חוסמת אותה כתבה בכל חמשת המקורות."""
+    """רושם העלאה ידנית לפי המקור, או לפי קישור כשמקור לא צוין."""
     keys = article_identity_keys(title, url)
     if not keys:
         return False
@@ -1124,6 +1198,7 @@ def register_manual_article(state, title, url="", feed_name=None, registered_at=
             registry[key] = records
         if not any(
             isinstance(item, dict)
+            and item.get("feed") == record["feed"]
             and (
                 article_identity_keys(item.get("title", ""), item.get("url", ""))
                 and set(article_identity_keys(item.get("title", ""), item.get("url", ""))).intersection(keys)
@@ -1134,6 +1209,20 @@ def register_manual_article(state, title, url="", feed_name=None, registered_at=
     return True
 
 
+def _manual_record_matches(record, feed_name, title, url):
+    if not isinstance(record, dict):
+        return False
+    registered_feed = record.get("feed")
+    if registered_feed:
+        return registered_feed == feed_name and bool(
+            set(article_identity_keys(title, url)).intersection(
+                article_identity_keys(record.get("title", ""), record.get("url", ""))
+            )
+        )
+    link = canonical_article_url(url)
+    return bool(link and link == canonical_article_url(record.get("url", "")))
+
+
 def manual_article_was_uploaded(state, feed_name, title, url):
     registry = state.setdefault("manual_article_keys", {})
     for key in article_identity_keys(title, url):
@@ -1141,7 +1230,7 @@ def manual_article_was_uploaded(state, feed_name, title, url):
         if isinstance(records, dict):
             records = [records]
         for record in records:
-            if isinstance(record, dict):
+            if _manual_record_matches(record, feed_name, title, url):
                 return True
     return False
 
@@ -1153,13 +1242,7 @@ def manual_file_matches_item(item):
     feed_name = item.get("feed_cfg", {}).get("name")
     title = item.get("entry", {}).get("title", "")
     url = item.get("entry", {}).get("link", "")
-    keys = set(article_identity_keys(title, url))
-    for record in articles:
-        if not isinstance(record, dict):
-            continue
-        if keys.intersection(article_identity_keys(record.get("title", ""), record.get("url", ""))):
-            return True
-    return False
+    return any(_manual_record_matches(record, feed_name, title, url) for record in articles)
 
 
 def sync_manual_uploads(state):
@@ -1310,7 +1393,16 @@ def scan_and_enqueue(state, snapshots, feed_configs):
         if not snapshot or not snapshot.get("ok"):
             continue
 
-        entries = snapshot.get("entries", [])
+        entries = []
+        for item in snapshot.get("entries", []):
+            entry = item["entry"]
+            why = _entry_filter(entry)
+            if why:
+                if item["guid"] not in state["seen_guids"].get(name, []):
+                    logger.info("  [%s] Skipped %s", name, why)
+                    remember_guid(state, name, item["guid"])
+                continue
+            entries.append(item)
         if name not in bootstrapped:
             # מקור ריק/לא זמין לא נחשב מאותחל; מנסים שוב בסריקה הבאה.
             if not entries:
@@ -1510,7 +1602,11 @@ def process_queued_article(item):
         logger.info(f"  ⏭️ Manual upload sync: skipped duplicate before processing [{display_name}].")
         return "manual_duplicate"
 
-    article = download_article_task(feed_cfg, entry)
+    try:
+        article = download_article_task(feed_cfg, entry)
+    except FilteredArticle as exc:
+        logger.info("  [%s] Skipped %s", display_name, exc)
+        return "filtered"
     if not article:
         raise RuntimeError("Could not extract a full article (fetch returned empty text)")
 
@@ -1658,7 +1754,7 @@ async def worker_loop(state, state_lock):
 
             if process_result == "manual_duplicate":
                 logger.info(f"⏭️ Duplicate prevented by manual-upload sync: [{feed_name}] | {title}")
-            elif is_retry:
+            elif is_retry and process_result != "filtered":
                 logger.info(f"✅ Retry succeeded: [{feed_name}] | {title}")
             await asyncio.sleep(1)
 
@@ -1699,7 +1795,7 @@ async def main_loop():
         f"article retries=enabled | DRY_RUN={DRY_RUN}"
     )
     logger.info(f"State file: {os.path.abspath(STATE_FILE)}")
-    logger.info("Network operations use explicit timeouts; article extraction uses publisher pages and their RSS/card summaries only.")
+    logger.info("Network operations use explicit timeouts; speech uses the full body from the publisher.")
     if os.path.normpath(STATE_DIR) == ".":
         logger.warning(
             "STATE_DIR is not configured. State is saved in the service's local filesystem; "
@@ -1796,8 +1892,14 @@ def check_feed(name, check_yemot=False):
         return 1
     state = {}
     scan_and_enqueue(state, [snapshot], [feed])
-    item = state["queue"][0]
-    article = download_article_task(feed, item["entry"])
+    if not state["queue"]:
+        logger.info("[%s] No eligible articles in the latest scan", name)
+        return 1
+    try:
+        article = download_article_task(feed, state["queue"][0]["entry"])
+    except FilteredArticle as exc:
+        logger.info("[%s] Skipped %s", name, exc)
+        return 1
     if not article or not re.search(r"[א-תa-zA-Z]", clean_for_tts(article["text"])):
         logger.error("[%s] Could not prepare the newest article for narration", name)
         return 1

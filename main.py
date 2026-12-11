@@ -81,20 +81,21 @@ STATE_DIR = os.environ.get("STATE_DIR", ".")
 os.makedirs(STATE_DIR, exist_ok=True)
 STATE_FILE = os.path.join(STATE_DIR, "state.json")
 MANUAL_SYNC_FILE = os.path.join(STATE_DIR, "manual_uploaded.json")
+YEMOT_UPLOADS_FILE = os.path.join(STATE_DIR, "yemot_uploads.json")
 FEEDS_FILE = "feeds.json"
 AUDIO_FILE = "message.wav"
 DRY_RUN = os.environ.get("DRY_RUN", "0") == "1"
 
 YEMOT_API_URL = "https://www.call2all.co.il/ym/api/UploadFile"
-YEMOT_LIST_URL = "https://www.call2all.co.il/ym/api/GetFilesList"
-YEMOT_DEL_URL = "https://www.call2all.co.il/ym/api/DeleteFile"
+YEMOT_LIST_URL = "https://www.call2all.co.il/ym/api/GetIVR2Dir"
+YEMOT_FILE_ACTION_URL = "https://www.call2all.co.il/ym/api/FileAction"
 
-MAX_QUEUE_SIZE = 10  # איפוס התור הממתין בדיוק כשהוא מגיע ל-10
+MAX_QUEUE_SIZE = 12
+QUEUE_KEEP_AFTER_TRIM = 2
 SCAN_INTERVAL_SECONDS = 30
 RETRY_INITIAL_SECONDS = 30
 RETRY_MAX_SECONDS = 600
 RETRY_FAIRNESS_AFTER = 3  # אחרי 3 כתבות רגילות, נותנים הזדמנות לכתבה שנכשלה
-MAX_TEXT_CHARS = 30000
 MAX_SEEN_PER_FEED = 500
 MAX_ARTICLE_KEYS_PER_FEED = MAX_SEEN_PER_FEED * 2
 MAX_FILES_PER_FOLDER = 800
@@ -105,6 +106,7 @@ SPEECH_SPEED = 1.3529
 TTS_REQUEST_GAP_SECONDS = 0.6
 TTS_INITIAL_PAUSE_SECONDS = 300
 TTS_MAX_BACKOFF_SECONDS = 1800
+TTS_CLAUSE_SPLIT_CHARS = 200
 _last_tts_request_at = 0.0
 LINE_PAUSE_SECONDS = 0.35
 
@@ -246,6 +248,18 @@ CORE_ACRONYMS = {
 
 HEBREW_LETTERS = "א-ת"
 HEBREW_MARKS = "\u05b0-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
+HEBREW_LETTER_NAMES = dict(zip(
+    "אבגדהוזחטיכלמנסעפצקרשת",
+    ("אָלֶף", "בֵּית", "גִּימֶל", "דָּלֶת", "הֵא", "וָו", "זַיִן", "חֵית", "טֵית", "יוֹד",
+     "כַּף", "לָמֶד", "מֵם", "נוּן", "סָמֶךְ", "עַיִן", "פֵּא", "צָדִי", "קוֹף", "רֵישׁ",
+     "שִׁין", "תָּו"),
+))
+FINAL_HEBREW_LETTERS = str.maketrans("ךםןףץ", "כמנפצ")
+ENGLISH_LETTER_NAMES = dict(zip(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    ("אֵיי", "בי", "סי", "די", "אִי", "אֶף", "ג׳י", "אייץ׳", "אַיי", "ג׳יי", "קיי", "אֶל",
+     "אֶם", "אֶן", "או", "פי", "קיו", "אר", "אס", "טי", "יו", "וי", "דאבל יו", "אקס", "וואי", "זד"),
+))
 HORIZONTAL_SPACE = r"[^\S\r\n]"
 SPEECH_PUNCTUATION = str.maketrans({
     "׳": "'", "’": "'", "‘": "'", "ʼ": "'", "`": "'", "＇": "'",
@@ -280,7 +294,7 @@ _YEAR = r"[0-9]{4}"
 _SPACE = HORIZONTAL_SPACE + "*"
 _GAP = HORIZONTAL_SPACE + "+"
 _DATE_PREFIX = rf"(?<!\w)(?<![0-9][./-])(?:(?P<prefix>ו?[בלמכש]|[וה]){_SPACE}(?:[-־]{_SPACE})?)?"
-_DATE_END = r"(?!\w|[./-][^\S\r\n]*[0-9])"
+_DATE_END = rf"(?!\w|[./-]{_SPACE}[0-9])"
 _DATE_CUE = re.compile(r"(?:^|\W)(?:בתאריך|לתאריך|מתאריך|התאריך|תאריך|ביום|מיום|עד יום)[ \t]*:?[ \t]*$")
 _EVENT_CUE = re.compile(r"(?:^|\W)(?:ייערך|תיערך|יתקיים|תתקיים|ייערכו|יתקיימו|נקבע|נקבעה|נקבעו)[ \t]+$")
 _NUMERIC_DATE = re.compile(
@@ -288,7 +302,7 @@ _NUMERIC_DATE = re.compile(
     rf"(?P<iso_year>{_YEAR})(?P<iso_separator>[-/])(?P<iso_month>{_DAY})(?P=iso_separator)(?P<iso_day>{_DAY})"
     rf"|(?P<day>{_DAY}){_SPACE}(?P<separator>[./-]){_SPACE}(?P<month>{_DAY})"
     rf"(?:{_SPACE}(?P=separator){_SPACE}(?P<year>{_YEAR}|[0-9]{{2}}))?"
-    rf"){_DATE_END}"
+    rf"){_DATE_END}(?!{_SPACE}%)"
 )
 _HEBREW_MONTH_PATTERN = "|".join(HEBREW_MONTH_NUMBERS)
 _ENGLISH_MONTH_PATTERN = "|".join(sorted(ENGLISH_MONTH_NUMBERS, key=len, reverse=True))
@@ -306,9 +320,12 @@ _NAMED_DATE = re.compile(
 
 _ACRONYM = re.compile(
     rf"(?<!\w)(?:(?P<prefix>[ובכלמשה]{{1,3}})[-־])?(?P<token>"
-    rf"[{HEBREW_LETTERS}]+[\"][{HEBREW_LETTERS}]+"
+    rf'[{HEBREW_LETTERS}]+["][{HEBREW_LETTERS}]+'
     rf"|[{HEBREW_LETTERS}]+'|י[-־]ם|[A-Z]{{2,5}})(?!\w)"
 )
+_TWO_HEBREW_INITIALS = re.compile(rf'([{HEBREW_LETTERS}])"([{HEBREW_LETTERS}])')
+_PERCENT_NUMBER = r"[0-9]+(?:,[0-9]{3}(?![0-9]))*(?:[.,][0-9]+)?"
+_PERCENT = re.compile(rf"(?P<before>{_PERCENT_NUMBER}){_SPACE}%|%(?P<after>{_PERCENT_NUMBER})?")
 _STANDALONE_PREFIX = re.compile(
     rf"(?<![\w'{HEBREW_MARKS}])"
     rf"(?:[ובכלמשה][{HEBREW_MARKS}]*(?:{_GAP}[-־]?{_SPACE}|[-־]{_SPACE}))+"
@@ -332,6 +349,16 @@ def expand_acronyms(text):
                 spoken = CORE_ACRONYMS.get(token[index:])
                 if spoken is not None:
                     return prefix + spoken
+
+        prefix = match["prefix"] or ""
+        initials = _TWO_HEBREW_INITIALS.fullmatch(token)
+        if initials:
+            letters = "".join(initials.groups()).translate(FINAL_HEBREW_LETTERS)
+            spoken = " ".join(HEBREW_LETTER_NAMES[letter] for letter in letters)
+            return prefix + spoken
+        if len(token) == 2 and all(letter in ENGLISH_LETTER_NAMES for letter in token):
+            spoken = " ".join(ENGLISH_LETTER_NAMES[letter] for letter in token)
+            return prefix + spoken
         return match[0]
 
     return _ACRONYM.sub(replace_token, text)
@@ -346,6 +373,27 @@ def _spoken_number_below_hundred(number, masculine):
         return f"{unit} {'עשר' if masculine else 'עשרה'}"
     tens, unit = divmod(number, 10)
     return TENS[tens] + (f" ו{units[unit]}" if unit else "")
+
+
+def _replace_percent(match):
+    number = match["before"] or match["after"]
+    separator = " " if re.match(r"\w", match.string[match.end():match.end() + 1]) else ""
+    if not number:
+        return " אחוז" + separator
+    unit = "אחוז"
+    if len(number) <= 2 and number.isdigit():
+        if len(number) == 2:
+            unit = "אחוזים"
+        value = int(number)
+        if value == 0:
+            number = "אפס"
+        elif value == 2 and unit == "אחוז":
+            number = "שני"
+        else:
+            number = _spoken_number_below_hundred(value, masculine=True)
+    if match["after"]:
+        number = " " + number
+    return f"{number} {unit}{separator}"
 
 
 def _spoken_year(year):
@@ -420,11 +468,13 @@ def clean_for_tts(text):
     text = _NUMERIC_DATE.sub(_replace_numeric_date, text)
     text = _NAMED_DATE.sub(_replace_named_date, text)
     text = expand_acronyms(text)
+    text = _PERCENT.sub(_replace_percent, text.replace("％", "%"))
+    text = text.replace("#", " סולמית ")
     text = _STANDALONE_PREFIX.sub(lambda match: re.sub(r"[\s־-]+", "", match[0]), text)
     text = re.sub(rf'(?<=[{HEBREW_LETTERS}{HEBREW_MARKS}])"(?=[{HEBREW_LETTERS}])', "", text)
     text = text.replace("'", "")
     text = re.sub(r"(?<![0-9])[/-]|[/-](?![0-9])", " ", text)
-    text = re.sub(rf"[^\u05d0-\u05ea{HEBREW_MARKS}a-zA-Z0-9\s.,?!:;/\-]", " ", text)
+    text = re.sub(rf"[^\u05d0-\u05ea{HEBREW_MARKS}׳a-zA-Z0-9\s.,?!:;/\-]", " ", text)
     text = re.sub(r" *[\r\n]+[ \r\n\t]*", "\n", text)
     text = re.sub(HORIZONTAL_SPACE + "+", " ", text)
     return text.strip()
@@ -435,6 +485,14 @@ def _clean_html_text(value):
         return ""
     soup = BeautifulSoup(str(value), "html.parser")
     return " ".join(soup.get_text(" ", strip=True).split())
+
+
+def _article_paragraph_text(node):
+    paragraphs = (
+        paragraph.get_text(" ", strip=True) for paragraph in node.find_all("p")
+        if paragraph.find_parent(["aside", "figure", "footer", "header", "nav"]) is None
+    )
+    return "\n".join(text for text in paragraphs if text)
 
 
 def _israel_sport_article(url, source_id):
@@ -458,9 +516,7 @@ def _israel_sport_article(url, source_id):
     reason = _article_filter(soup, url)
     if reason:
         raise FilteredArticle(reason)
-    paragraphs = [node.get_text(" ", strip=True) for node in soup.find_all("p") if not node.find_parent("figure")]
-    body = "\n".join(paragraph for paragraph in paragraphs if paragraph)
-    return body or None
+    return _article_paragraph_text(soup) or None
 
 
 def fetch_full_article(url, source_id=""):
@@ -485,27 +541,33 @@ def fetch_full_article(url, source_id=""):
             reason = _article_filter(soup, getattr(response, "url", "") or url)
             if reason:
                 raise FilteredArticle(reason)
-            extracted = trafilatura.extract(
-                response.text,
-                include_comments=False,
-                include_tables=False,
-                include_links=False,
-            )
-            if extracted and len(extracted.strip()) > 250:
+            article_body = soup.select_one("[itemprop='articleBody']")
+            if article_body:
+                candidate = _article_paragraph_text(article_body)
+                if re.search(r"[א-תa-zA-Z]", candidate):
+                    return candidate, "article_html"
+
+            try:
+                extracted = trafilatura.extract(
+                    response.text,
+                    include_comments=False,
+                    include_tables=False,
+                    include_links=False,
+                )
+            except Exception as exc:
+                logger.info("Article text extractor failed (%s); trying article markup", type(exc).__name__)
+                extracted = None
+            if extracted and re.search(r"[א-תa-zA-Z]", extracted):
                 return extracted.strip(), "article_page"
 
-            # גיבוי מתוך HTML ציבורי של אותו אתר – בלי Google News/Proxy.
-            for selector in ("article", "[itemprop='articleBody']", "main"):
+            for selector in ("article", "main"):
                 node = soup.select_one(selector)
                 if node:
-                    paragraphs = [
-                        p.get_text(" ", strip=True)
-                        for p in node.find_all("p")
-                        if len(p.get_text(" ", strip=True)) > 35
-                    ]
-                    candidate = "\n".join(paragraphs)
-                    if len(candidate) > 250:
-                        return candidate.strip(), "article_html"
+                    candidate = _article_paragraph_text(node)
+                    if selector == "main" and len(candidate) <= 250:
+                        continue
+                    if re.search(r"[א-תa-zA-Z]", candidate):
+                        return candidate, "article_html"
 
             direct_error = "HTTP 200 but no usable article body"
         else:
@@ -545,47 +607,26 @@ def download_article_task(feed_cfg, entry):
     if body_source != "article_page":
         logger.info(f"  Article text source: {body_source}")
 
-    full_text = body
-    if len(full_text) > MAX_TEXT_CHARS:
-        cut = full_text[:MAX_TEXT_CHARS]
-        last_dot = cut.rfind(".")
-        full_text = cut[:last_dot + 1] if last_dot > 0 else cut
-
     return {
         "feed": feed_cfg["name"],
         "feed_display": feed_cfg.get("display_name", feed_cfg["name"]),
         "guid": guid,
-        "text": full_text,
+        "text": body,
         "yemot_path": feed_cfg["yemot_path"],
         "text_source": body_source,
     }
 
 def split_text_by_punctuation(text):
-    sentences = re.split(r'(?<=[.!?:\n])\s+', text)
-    final_chunks = []
-    for sent in sentences:
-        sent = sent.strip()
-        if not sent: continue
-        if len(sent) > 200:
-            clauses = re.split(r'(?<=[,;])\s+', sent)
-            for cl in clauses:
-                cl = cl.strip()
-                if not cl: continue
-                if len(cl) > 200:
-                    words = cl.split()
-                    buf = ""
-                    for w in words:
-                        if len(buf) + len(w) + 1 <= 150:
-                            buf += " " + w if buf else w
-                        else:
-                            final_chunks.append(buf + ".")
-                            buf = w
-                    if buf: final_chunks.append(buf + ".")
-                else:
-                    final_chunks.append(cl)
+    chunks = []
+    for sentence in re.split(r"\n+|(?<=[.!?:])\s+", text):
+        sentence = sentence.strip()
+        # gTTS splits long clauses into requests internally without a sentence pause.
+        if len(sentence) > TTS_CLAUSE_SPLIT_CHARS:
+            clauses = re.split(r"(?<=[,;])\s+", sentence)
         else:
-            final_chunks.append(sent)
-    return final_chunks
+            clauses = [sentence]
+        chunks.extend(clause for clause in clauses if re.search(r"[א-תa-zA-Z0-9]", clause))
+    return chunks
 
 def soften_phone_audio(output_file):
     with wave.open(output_file, "rb") as source:
@@ -685,23 +726,10 @@ def _fetch_speech_mp3(text):
 
 
 def generate_structured_audio(text, output_file):
-    text = clean_for_tts(text)
-    if not text: return False
-    
-    # === התיקון: בדיקה שיש טקסט קריא (עברית או אנגלית) ===
-    if not re.search(r'[א-תa-zA-Z]', text):
+    chunks = split_text_by_punctuation(clean_for_tts(text))
+    if not chunks:
         logger.warning("  -> No readable text (Hebrew/English) found after cleaning. Skipping.")
         return False
-    
-    chunks = split_text_by_punctuation(text)
-    if not chunks: return False
-
-    # בדיקה נוספת: לוודא שיש לפחות צ'אנק אחד עם תוכן ממשי
-    valid_chunks = [c for c in chunks if re.search(r'[א-תa-zA-Z]', c)]
-    if not valid_chunks:
-        logger.warning("  -> All text chunks are invalid. Skipping.")
-        return False
-    chunks = valid_chunks
 
     temp_files = []
     concat_entries = []
@@ -709,11 +737,8 @@ def generate_structured_audio(text, output_file):
     ensure_silence_file(silence_file, LINE_PAUSE_SECONDS)
 
     try:
-        seg_idx = 0
         for i, chunk in enumerate(chunks):
-            if not chunk.strip(): continue
-            seg_file = f"temp_seg_{os.getpid()}_{seg_idx}.mp3"
-            seg_idx += 1
+            seg_file = f"temp_seg_{os.getpid()}_{i}.mp3"
             audio = _fetch_speech_mp3(chunk)
             temp_files.append(seg_file)
             with open(seg_file, "wb") as handle:
@@ -751,59 +776,123 @@ def generate_structured_audio(text, output_file):
                 try: os.remove(tf)
                 except Exception: pass
 
-def cleanup_yemot_folder(yemot_path):
-    if DRY_RUN or not YEMOT_TOKEN:
+def _yemot_path_parts(path):
+    if not isinstance(path, str):
+        return ()
+    path = re.sub(r"^(?:ivr2?:|ivr2?/)", "", path, flags=re.IGNORECASE)
+    return tuple(part for part in path.split("/") if part)
+
+
+def _yemot_audio_identity(file):
+    # Verify that a previously tracked name was not reused for a different file.
+    unique_id = file.get("uniqueId")
+    modified_at = file.get("mtime")
+    size = str(file.get("size", ""))
+    if not unique_id or not modified_at or not size.isascii() or not size.isdigit():
+        return None
+    return {"uniqueId": unique_id, "mtime": modified_at, "size": size}
+
+
+def cleanup_yemot_folder(yemot_path, upload_response, token):
+    folder_parts = _yemot_path_parts(yemot_path)
+    uploaded_parts = _yemot_path_parts(upload_response.get("path"))
+    if (not uploaded_parts or uploaded_parts[:-1] != folder_parts
+            or not re.fullmatch(r"[0-9]+\.wav", uploaded_parts[-1], re.IGNORECASE)):
+        logger.warning("Yemot returned no trackable audio path for %s; skipped cleanup", yemot_path)
         return
+
+    uploaded_name = uploaded_parts[-1]
     try:
         r = requests.get(
             YEMOT_LIST_URL,
-            params={"token": get_yemot_token(), "path": yemot_path},
+            params={"token": token, "path": yemot_path},
             timeout=(8, 30),
         )
         r.raise_for_status()
         data = r.json()
-        if data.get("responseStatus") != "OK":
+        files = data.get("files")
+        if data.get("responseStatus") != "OK" or not isinstance(files, list):
             logger.warning("Yemot did not confirm folder listing for %s", yemot_path)
             return
-        files = data.get("files", []) or data.get("list", []) or data.get("items", [])
-        if isinstance(files, dict) and "file" in files:
-            files = files["file"]
-        audio_files = [
-            f["name"] for f in files
-            if isinstance(f, dict) and str(f.get("name", "")).lower().endswith((".wav", ".mp3"))
-        ]
-        audio_files.sort(reverse=True)
-        if len(audio_files) >= MAX_FILES_PER_FOLDER:
-            to_delete = len(audio_files) - MAX_FILES_PER_FOLDER + 1
-            deleted = 0
-            for fname in audio_files[:to_delete]:
+
+        audio_files = {
+            file["name"]: _yemot_audio_identity(file) for file in files
+            if (isinstance(file, dict) and isinstance(file.get("name"), str)
+                and file.get("exists", True) and file["name"].lower().endswith((".wav", ".mp3")))
+        }
+        uploaded_identity = audio_files.get(uploaded_name)
+        uploaded_size = str(upload_response.get("convertedSize") or upload_response.get("size", ""))
+        if not uploaded_identity or uploaded_identity["size"] != uploaded_size:
+            logger.warning("Yemot did not verify the uploaded audio in %s; skipped cleanup", yemot_path)
+            return
+
+        registry = load_json(YEMOT_UPLOADS_FILE, {})
+        if not isinstance(registry, dict):
+            raise ValueError("Invalid Yemot upload registry")
+        account = hashlib.sha256((YEMOT_PHONE or token).encode("utf-8")).hexdigest()
+        folder_key = "/".join((account, *folder_parts))
+        tracked = registry.get(folder_key, {})
+        if not isinstance(tracked, dict):
+            raise ValueError("Invalid Yemot folder upload registry")
+        # Dict order is upload order, including when an old file name is assigned again.
+        tracked = {
+            name: identity for name, identity in tracked.items()
+            if (name != uploaded_name and re.fullmatch(r"[0-9]+\.wav", name, re.IGNORECASE)
+                and identity and audio_files.get(name) == identity)
+        }
+        tracked[uploaded_name] = uploaded_identity
+        registry[folder_key] = tracked
+        save_json(YEMOT_UPLOADS_FILE, registry)
+
+        excess = len(audio_files) - MAX_FILES_PER_FOLDER
+        for name in list(tracked)[:max(0, excess)]:
+            if name == uploaded_name:
+                break
+            path = f"{yemot_path.rstrip('/')}/{name}"
+            try:
                 result = requests.get(
-                    YEMOT_DEL_URL,
-                    params={"token": get_yemot_token(), "path": f"{yemot_path}{fname}"},
+                    YEMOT_FILE_ACTION_URL,
+                    params={"token": token, "action": "delete", "what": path},
                     timeout=(8, 30),
                 )
                 result.raise_for_status()
-                deleted += 1
-            logger.info(f"Yemot cleanup: removed {deleted} old audio file(s) from {yemot_path}.")
+                deletion = result.json()
+                reports = deletion.get("reports") or []
+                confirmed = any(
+                    isinstance(report, dict) and report.get("success") is True
+                    and _yemot_path_parts(report.get("what")) == (*folder_parts, name)
+                    for report in reports
+                )
+                if deletion.get("responseStatus") != "OK" or deletion.get("success") is not True or not confirmed:
+                    logger.warning("Yemot did not confirm deletion of %s", path)
+                    break
+                tracked.pop(name)
+                save_json(YEMOT_UPLOADS_FILE, registry)
+                logger.info("Yemot cleanup: removed %s", path)
+            except (requests.exceptions.RequestException, ValueError, AttributeError) as exc:
+                logger.warning("Yemot deletion failed for %s (%s)", path, _yemot_request_error(exc))
+                break
     except Exception as exc:
-        logger.warning("Yemot folder cleanup failed for %s (%s); upload will continue",
+        logger.warning("Yemot folder cleanup failed for %s (%s); upload was already confirmed",
                        yemot_path, _yemot_request_error(exc))
 
 def upload_to_yemot(file_path, yemot_path):
-    cleanup_yemot_folder(yemot_path)
+    global _CACHED_YEMOT_TOKEN
+    token = get_yemot_token()
     with open(file_path, "rb") as f:
         files = {"file": (os.path.basename(file_path), f, "audio/wav")}
-        params = {"token": get_yemot_token(), "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
+        params = {"token": token, "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
         try:
             r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
             r.raise_for_status()
             res = r.json()
         except requests.exceptions.RequestException as exc:
             raise RuntimeError(f"Yemot UploadFile failed: {_yemot_request_error(exc)}") from None
-        if res.get("responseStatus") != "OK" and not YEMOT_STATIC_TOKEN:
-            global _CACHED_YEMOT_TOKEN
-            _CACHED_YEMOT_TOKEN = ""
-        return res
+    if res.get("responseStatus") == "OK":
+        cleanup_yemot_folder(yemot_path, res, token)
+    elif not YEMOT_STATIC_TOKEN:
+        _CACHED_YEMOT_TOKEN = ""
+    return res
 
 def normalize_feed_entry(entry, index):
     """שומר את שדות ה-RSS הדרושים להמשך עיבוד בפורמט JSON פשוט."""
@@ -1424,6 +1513,18 @@ def report_feed_health(state, snapshot):
     })
     health[name] = previous
 
+def trim_waiting_queue(queue):
+    if len(queue) < MAX_QUEUE_SIZE:
+        return 0
+    dropped = len(queue) - QUEUE_KEEP_AFTER_TRIM
+    del queue[:dropped]
+    logger.warning(
+        "QUEUE TRIM: removed %d older waiting article(s); kept the %d newest.",
+        dropped, len(queue),
+    )
+    return dropped
+
+
 def scan_and_enqueue(state, snapshots, feed_configs):
     """אתחול חד-פעמי + FIFO. זיהוי כפילויות לפי GUID, קישור וכותרת."""
     state.setdefault("seen_guids", {})
@@ -1527,26 +1628,12 @@ def scan_and_enqueue(state, snapshots, feed_configs):
 
     candidates.sort(key=sort_candidate_key)
     queue = state.setdefault("queue", [])
-    added = 0
-    reset_count = 0
-    dropped_count = 0
-
-    for candidate in candidates:
-        queue.append(candidate)
-        added += 1
-        if len(queue) >= MAX_QUEUE_SIZE:
-            dropped = len(queue)
-            queue.clear()
-            reset_count += 1
-            dropped_count += dropped
-            logger.warning(
-                f"QUEUE RESET #{reset_count}: waiting queue reached {MAX_QUEUE_SIZE}; "
-                f"cleared {dropped} waiting article(s). Active article is not affected."
-            )
+    queue.extend(candidates)
+    dropped_count = trim_waiting_queue(queue)
 
     return {
-        "added": added,
-        "resets": reset_count,
+        "added": len(candidates),
+        "resets": int(dropped_count > 0),
         "dropped": dropped_count,
         "new_counts": new_counts,
         "duplicate_feed_identity": duplicate_counts["feed_identity"],
@@ -1639,7 +1726,7 @@ def log_scan_summary(scan_number, snapshots, result, state, configured_count):
         f"(RSS {rss_count}, WordPress {api_count}, direct pages {scrape_count}) | "
         f"+{added} detected | duplicates feed/manual "
         f"{result.get('duplicate_feed_identity', 0)}/{result.get('duplicate_manual', 0)} | "
-        f"discarded {result.get('dropped', 0)} | resets {result.get('resets', 0)} | "
+        f"discarded {result.get('dropped', 0)} | trims {result.get('resets', 0)} | "
         f"waiting {waiting}/{MAX_QUEUE_SIZE} | retry pending {retrying} | "
         f"bootstrap {bootstrapped}/{configured_count}. Next scan in {SCAN_INTERVAL_SECONDS}s."
     )
@@ -1867,7 +1954,7 @@ async def worker_loop(state, state_lock):
 async def main_loop():
     logger.info("=== BOT STARTED: NO GOOGLE NEWS, FIFO QUEUE, MANUAL DEDUPE, 30-SECOND SCAN ===")
     logger.info(
-        f"Settings: scan={SCAN_INTERVAL_SECONDS}s | waiting queue limit={MAX_QUEUE_SIZE} | "
+        f"Settings: scan={SCAN_INTERVAL_SECONDS}s | trim waiting queue at {MAX_QUEUE_SIZE} to {QUEUE_KEEP_AFTER_TRIM} | "
         f"article retries=enabled | DRY_RUN={DRY_RUN}"
     )
     logger.info(f"State file: {os.path.abspath(STATE_FILE)}")
@@ -1938,11 +2025,7 @@ async def main_loop():
                 f"Startup manual sync: +{manual_sync['registered']} registered | "
                 f"{manual_sync['removed_pending']} pending duplicate(s) removed."
             )
-        # אם גרסה ישנה השאירה תור בגודל 10 ומעלה, מאפסים רק את הממתינות.
-        if len(state.get("queue", [])) >= MAX_QUEUE_SIZE:
-            dropped = len(state["queue"])
-            state["queue"] = []
-            logger.warning(f"QUEUE RESET on startup: cleared {dropped} waiting article(s) from saved state.")
+        trim_waiting_queue(state["queue"])
         save_json(STATE_FILE, state)
 
     logger.info(

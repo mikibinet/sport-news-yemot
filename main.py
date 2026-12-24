@@ -102,7 +102,7 @@ MAX_FILES_PER_FOLDER = 800
 FEED_TIMEOUT = (6, 12)
 FEED_ERROR_LOG_INTERVAL = 600
 
-SPEECH_SPEED = 1.3529  # preserve original demo cadence, applied only once
+SPEECH_SPEED = 1.3529
 TTS_REQUEST_GAP_SECONDS = 0.6
 TTS_INITIAL_PAUSE_SECONDS = 300
 TTS_MAX_BACKOFF_SECONDS = 1800
@@ -725,234 +725,6 @@ def _fetch_speech_mp3(text):
     return bytes(audio)
 
 
-def _approved_voice_cleanup(samples, denoised_samples):
-    """Local-only restoration matching the accepted Telegram-Voice-Noise-Isolation sample.
-    Input/output: mono signed 16-bit PCM at 8 kHz. No network or new speech generation.
-    """
-    import numpy as np
-    from scipy import signal, ndimage
-    sr = 8000
-    x = np.asarray(samples, dtype=np.float64) / 32768.0
-    r = np.asarray(denoised_samples, dtype=np.float64) / 32768.0
-    if not len(x):
-        raise RuntimeError("Empty audio before voice isolation")
-    r = np.pad(r, (0, max(0, len(x) + 80 - len(r))))
-    y = r[80:80 + len(x)]  # measured 10 ms FFmpeg anlmdn delay
-
-    def filt(data, kind, hz, order=2):
-        return signal.sosfiltfilt(signal.butter(order, hz, btype=kind, fs=sr, output="sos"), data)
-
-    def rms(data, ms):
-        return np.sqrt(np.maximum(ndimage.uniform_filter1d(
-            data * data, size=max(1, round(sr * ms / 1000)), mode="nearest"), 1e-12))
-
-    # Match the accepted preview's telephone passband and focused speech equalization.
-    y = filt(filt(y, "highpass", 95), "lowpass", 3350, 3)
-    bass = filt(y, "lowpass", 500)
-    mid = filt(y, "lowpass", 2000) - bass
-    upper = y - bass - mid
-    high_strength = 20 * np.log10(np.maximum(rms(upper, 10), 1e-9)) - 20 * np.log10(np.maximum(rms(mid, 30), .002))
-    attenuation = np.clip((high_strength + 15) * .40, 0, 6)
-    upper_gain = ndimage.gaussian_filter1d(10 ** (-attenuation / 20), sigma=sr * .012, mode="nearest")
-    y = bass * 1.04 + mid * 1.18 + upper * (.74 * upper_gain)
-    active = ndimage.maximum_filter1d(rms(y, 65), size=round(sr * .13), mode="nearest")
-    level = np.clip((.09 / np.maximum(active, .008)) ** .47, .75, 2.5)
-    level = ndimage.gaussian_filter1d(level, sigma=sr * .075, mode="nearest")
-    q = ndimage.maximum_filter1d(rms(x, 15), size=round(sr * .13), mode="nearest")
-    gate = ndimage.gaussian_filter1d(np.clip((20 * np.log10(np.maximum(q, 1e-10)) + 61) / 15, 0, 1), sigma=sr * .014, mode="nearest")
-    y *= level * gate
-    n = min(40, len(y) // 2)
-    if n:
-        y[:n] *= np.linspace(0, 1, n)
-        y[-n:] *= np.linspace(1, 0, n)
-    energy = np.sqrt(np.mean(y*y))
-    if energy < 1e-7:
-        raise RuntimeError("No speech energy after voice cleanup")
-    y *= min(8.0, 10 ** (-19 / 20) / energy)
-    peak = ndimage.maximum_filter1d(abs(y), size=round(sr * .022), mode="nearest")
-    limiter = ndimage.minimum_filter1d(np.minimum(1, .69 / np.maximum(peak, .001)), size=round(sr * .025), mode="nearest")
-    y *= ndimage.gaussian_filter1d(limiter, sigma=sr * .005, mode="nearest")
-    # The preview was quantized once at this intermediate stage.
-    y = np.round(np.clip(y, -.99, .99) * 32768).astype(np.int16).astype(np.float64) / 32768
-
-    # Isolate periodic voiced energy; preserve unvoiced consonants and transitions.
-    # Pitch detector uses normalized autocorrelation; vectorized per-window for long articles.
-    a = filt(x, "bandpass", [85, 1100])
-    # Bounded STFT blocks preserve the exact accepted short-demo path and keep large
-    # articles from multiplying memory use across the existing worker pool.
-    def isolate_block(y, a):
-        f, t, Z = signal.stft(y, sr, nperseg=384, noverlap=320, nfft=1024, boundary="zeros", padded=True)
-        N = 480
-        padded = np.pad(a, N // 2)
-        lags = np.arange(22, 108)
-        pitches, confidence = [], []
-        for tt in t:
-            i = round(tt * sr)
-            v = padded[i:i+N]
-            if len(v) < N:
-                v = np.pad(v, (0, N-len(v)))
-            v = v - np.mean(v)
-            if np.sqrt(np.mean(v*v)) < .002:
-                pitches.append(160.0); confidence.append(0.0); continue
-            cumulative = np.r_[0., np.cumsum(v*v)]
-            lhs = cumulative[N-lags]
-            rhs = cumulative[N] - cumulative[lags]
-            corr = np.correlate(v, v, mode="full")[N-1+lags] / (np.sqrt(np.maximum(lhs*rhs, 0)) + 1e-10)
-            peaks = signal.find_peaks(corr)[0]
-            if not len(peaks):
-                pitches.append(160.0); confidence.append(0.0); continue
-            top = np.max(corr[peaks])
-            choices = peaks[corr[peaks] >= max(.58, top*.91)]
-            if not len(choices):
-                pitches.append(160.0); confidence.append(0.0); continue
-            j = choices[0]
-            lag = float(lags[j])
-            if 0 < j < len(corr)-1:
-                q3 = corr[j-1:j+2]
-                denom = q3[0] - 2*q3[1] + q3[2]
-                if abs(denom) > 1e-7:
-                    lag += .5*(q3[0]-q3[2])/denom
-            pitches.append(sr/lag); confidence.append(float(corr[j]))
-        pitch = np.asarray(pitches)
-        conf = np.asarray(confidence)
-        voicing = np.clip((conf-.60)/.32, 0, 1)
-        pmed = np.where(voicing > .35, ndimage.median_filter(pitch, size=3), pitch)
-        ratio = f[:, None] / pmed[None, :]
-        dist = abs(ratio - np.round(ratio)) * pmed[None, :]
-        width = 24 + f[:, None] * .013
-        harmonic = np.exp(-.5 * (dist/width)**2)
-        mask = 1 - voicing[None, :] * (1 - (.16 + .84 * harmonic))
-        mask = np.maximum(ndimage.gaussian_filter(mask, sigma=(1.2,.7)), .18)
-        _, z = signal.istft(Z * mask, sr, nperseg=384, noverlap=320, nfft=1024, boundary=True)
-        return z[:len(y)]
-    block = 16 * sr
-    context = 4096  # 512 ms, aligned to the 64-sample STFT hop
-    if len(y) <= block:
-        z = isolate_block(y, a)
-    else:
-        z = np.empty_like(y)
-        for lo in range(0, len(y), block):
-            hi = min(len(y), lo+block)
-            start = max(0, lo-context)
-            end = min(len(y), hi+context)
-            part = isolate_block(y[start:end],a[start:end])
-            z[lo:hi] = part[lo-start:hi-start]
-    protected = ndimage.maximum_filter1d(rms(x, 15), size=800, mode="nearest")
-    silent_gate = ndimage.gaussian_filter1d(np.clip((20*np.log10(np.maximum(protected,1e-10))+62)/16,0,1), sigma=80)
-    z *= silent_gate
-    z *= min(1.25, .75/max(np.max(abs(z)),1e-9))
-    z = np.r_[np.zeros(1200), z, np.zeros(1200)]
-    z = np.round(np.clip(z,-.999,.999)*32768).astype(np.int16).astype(np.float64)
-    z = np.round(z * 10**(-.6/20)).astype("<i2")
-    return z.tobytes()
-
-def _phone_bass_cleanup(input_file, output_file):
-    """Remove the excess bass measured on actual uploaded article WAVs."""
-    import numpy as np
-    from scipy import signal, ndimage
-    sr=8000
-    with wave.open(input_file,"rb") as f:
-        if (f.getframerate(),f.getnchannels(),f.getsampwidth()) != (sr,1,2):
-            raise RuntimeError("Unexpected phone audio format for bass cleanup")
-        x=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2").astype(np.float64)/32768
-    if len(x)<800:
-        raise RuntimeError("Phone audio too short for bass cleanup")
-    def filt(y,kind,hz,order=2):
-        return signal.sosfiltfilt(signal.butter(order,hz,btype=kind,fs=sr,output="sos"),y)
-    y=filt(x,"highpass",240,3)
-    low=filt(y,"lowpass",320)
-    mid=filt(y,"lowpass",2200)-low
-    high=y-low-mid
-    y=low*.25+mid*1.12+high*.97
-    energy=np.sqrt(np.mean(y*y))
-    if energy<1e-7:
-        raise RuntimeError("Silent phone audio after bass cleanup")
-    y*=min(2.5,10**(-19.5/20)/energy)
-    peak=ndimage.maximum_filter1d(abs(y),size=176,mode="nearest")
-    limiter=ndimage.minimum_filter1d(np.minimum(1,.70/np.maximum(peak,.001)),size=200,mode="nearest")
-    y*=ndimage.gaussian_filter1d(limiter,sigma=40,mode="nearest")
-    n=min(80,len(y)//2)
-    if n:
-        y[:n]*=np.linspace(0,1,n)
-        y[-n:]*=np.linspace(1,0,n)
-    y=np.r_[np.zeros(1200),y,np.zeros(1200)]
-    result=np.round(np.clip(y,-.99,.99)*32768).astype("<i2")
-    with wave.open(output_file,"wb") as f:
-        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr)
-        f.writeframes(result.tobytes())
-
-def master_telephony_wav(
-    raw_wav_24k,
-    output_file,
-    temp_files,
-    workdir,
-):
-    """Phone-ready local processing: clean source resample, click/noise removal,
-    smooth level ride, pitch-selective noise isolation, 150 ms silent start/end.
-    Retain existing synthesis and caller interface; do not apply legacy speed/EQ.
-    """
-    down8 = "aresample=8000"
-    clean8 = os.path.join(workdir,"speech_clean8.wav")
-    preclean = os.path.join(workdir,"speech_preclean8.wav")
-    temp_files.extend([clean8, preclean])
-    subprocess.run(
-        ["ffmpeg","-y","-nostdin","-hide_banner","-loglevel","error",
-         "-i",raw_wav_24k,"-af",down8,"-ar","8000","-ac","1","-vn","-c:a","pcm_s16le",clean8],
-        check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=180,
-    )
-    # Pad only the last 10 ms to preserve all original samples through the denoise filter.
-    denoise_ok = True
-    try:
-        subprocess.run(
-            ["ffmpeg","-y","-nostdin","-hide_banner","-loglevel","error",
-             "-i",clean8,"-af","apad=pad_dur=0.01,adeclick=w=30:o=85:t=6:b=1,anlmdn=s=0.03:p=0.002:r=0.008:m=11",
-             "-ar","8000","-ac","1","-vn","-c:a","pcm_s16le",preclean],
-            check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=180,
-        )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        denoise_ok = False
-        logger.warning("AUDIO NOTICE: local FFmpeg denoiser unavailable; retaining PCM for voice isolation.")
-    def read_pcm(path):
-        with wave.open(path,"rb") as w:
-            if (w.getframerate(),w.getnchannels(),w.getsampwidth()) != (8000,1,2):
-                raise RuntimeError("Unexpected intermediate phone WAV format")
-            values=array("h")
-            values.frombytes(w.readframes(w.getnframes()))
-        if sys.byteorder != "little":
-            values.byteswap()
-        return values
-    pre_filter_chain=f"atempo={SPEECH_SPEED:.6f}"
-    try:
-        clean_samples = read_pcm(clean8)
-        denoised = read_pcm(preclean) if denoise_ok else array("h", [0]*80) + clean_samples
-        pcm = _approved_voice_cleanup(clean_samples,denoised)
-    except ImportError:
-        # Keep existing uploads alive if deployment omitted the two new local packages.
-        # Make the difference visible rather than claiming the approved isolation ran.
-        logger.warning("AUDIO NOTICE: install numpy and scipy for approved voice isolation; using safe local FFmpeg cleanup.")
-        subprocess.run(
-            ["ffmpeg","-y","-nostdin","-hide_banner","-loglevel","error","-i",clean8,
-             "-af",f"{pre_filter_chain or 'anull'},highpass=f=240:p=2,lowpass=f=3350,equalizer=f=270:t=q:w=0.9:g=-8,acompressor=threshold=0.1:ratio=2:attack=18:release=160:makeup=1.7,volume=4dB,alimiter=limit=0.75:level=0:latency=1,adelay=150:all=1,apad=pad_dur=0.15",
-             "-ar","8000","-ac","1","-vn","-c:a","pcm_s16le",output_file],
-            check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=180,
-        )
-        return
-    isolated = os.path.join(workdir,"speech_isolated.wav")
-    paced = os.path.join(workdir,"speech_paced.wav")
-    temp_files.extend([isolated,paced])
-    with wave.open(isolated,"wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(8000)
-        wf.writeframes(pcm)
-    subprocess.run(
-        ["ffmpeg","-y","-nostdin","-hide_banner","-loglevel","error",
-         "-i",isolated,"-af",pre_filter_chain or "anull","-ar","8000","-ac","1","-vn","-c:a","pcm_s16le",paced],
-        check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=180,
-    )
-    _phone_bass_cleanup(paced,output_file)
-    logger.info("AUDIO: approved local voice isolation applied (8 kHz PCM). Bass cleanup and demo cadence applied.")
-
 def generate_structured_audio(text, output_file):
     chunks = split_text_by_punctuation(clean_for_tts(text))
     if not chunks:
@@ -982,17 +754,21 @@ def generate_structured_audio(text, output_file):
                 abs_path = os.path.abspath(entry).replace("'", "'\\''")
                 f.write(f"file '{abs_path}'\n")
 
-        raw_wav = f"temp_joined24_{os.getpid()}.wav"
-        temp_files.append(raw_wav)
         subprocess.run(
-            ["ffmpeg","-y","-nostdin","-hide_banner","-loglevel","error","-f","concat","-safe","0","-i",list_file,
-             "-ar","24000","-ac","1","-vn","-c:a","pcm_s16le",raw_wav],
-            check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=180,
+            [
+                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_file,
+                "-filter:a", ("afade=t=in:st=0:d=0.03,apad=pad_dur=0.15,aresample=8000,aformat=sample_fmts=s16,"
+                             "highpass=f=200:p=2,equalizer=f=265:t=q:w=1:g=-4,aformat=sample_fmts=s16,"
+                             "afftdn=nr=4:nf=-54:tn=0:gs=5,equalizer=f=320:t=q:w=1.4:g=-1.3,"
+                             "aformat=sample_fmts=s16,atrim=start_sample=200,asetpts=PTS-STARTPTS,"
+                             f"apad=pad_len=200,atempo={SPEECH_SPEED},aformat=sample_fmts=s16,"
+                             "highpass=f=240:p=2,lowpass=f=3450:p=2,"
+                             "agate=threshold=0.0025:ratio=1.8:attack=2:release=90:range=0.35"),
+                "-ar", "8000", "-ac", "1", "-vn", "-c:a", "pcm_s16le", output_file,
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
         )
-        master_telephony_wav(raw_wav,output_file,temp_files,os.getcwd())
-        with wave.open(output_file,"rb") as result:
-            if (result.getframerate(),result.getnchannels(),result.getsampwidth())!=(8000,1,2) or result.getnframes()<800:
-                raise RuntimeError("Invalid telephone WAV after voice isolation")
+        soften_phone_audio(output_file)
         return os.path.exists(output_file) and os.path.getsize(output_file) > 0
     finally:
         for tf in temp_files:
@@ -1017,88 +793,183 @@ def _yemot_audio_identity(file):
     return {"uniqueId": unique_id, "mtime": modified_at, "size": size}
 
 
-def cleanup_yemot_folder(yemot_path, upload_response, token):
-    folder_parts = _yemot_path_parts(yemot_path)
-    uploaded_parts = _yemot_path_parts(upload_response.get("path"))
-    if (not uploaded_parts or uploaded_parts[:-1] != folder_parts
-            or not re.fullmatch(r"[0-9]+\.wav", uploaded_parts[-1], re.IGNORECASE)):
-        logger.warning("Yemot returned no trackable audio path for %s; skipped cleanup", yemot_path)
-        return
+SPORT_KEEP_RECENT = 150
+SPORT_RENUMBER_THRESHOLD = 700
+SPORT_ROLLOVER_THRESHOLD = 950
+SPORT_FOLDERS = {("3", "2", str(i)) for i in range(1, 6)}
+SPORT_MAINTENANCE_FILE = os.path.join(STATE_DIR, "last_sport_maintenance.json")
+_sports_maintenance_next = 0.0
 
-    uploaded_name = uploaded_parts[-1]
-    try:
-        r = requests.get(
-            YEMOT_LIST_URL,
-            params={"token": token, "path": yemot_path},
-            timeout=(8, 30),
-        )
-        r.raise_for_status()
-        data = r.json()
-        files = data.get("files")
-        if data.get("responseStatus") != "OK" or not isinstance(files, list):
-            logger.warning("Yemot did not confirm folder listing for %s", yemot_path)
-            return
 
-        audio_files = {
-            file["name"]: _yemot_audio_identity(file) for file in files
-            if (isinstance(file, dict) and isinstance(file.get("name"), str)
-                and file.get("exists", True) and file["name"].lower().endswith((".wav", ".mp3")))
-        }
-        uploaded_identity = audio_files.get(uploaded_name)
-        uploaded_size = str(upload_response.get("convertedSize") or upload_response.get("size", ""))
-        if not uploaded_identity or uploaded_identity["size"] != uploaded_size:
-            logger.warning("Yemot did not verify the uploaded audio in %s; skipped cleanup", yemot_path)
-            return
+def _sport_folder(path):
+    parts = _yemot_path_parts(path)
+    if parts not in SPORT_FOLDERS:
+        raise ValueError("Refusing sports retention outside the approved five folders")
+    return "ivr2:" + "/".join(parts) + "/"
 
-        registry = load_json(YEMOT_UPLOADS_FILE, {})
-        if not isinstance(registry, dict):
-            raise ValueError("Invalid Yemot upload registry")
-        account = hashlib.sha256((YEMOT_PHONE or token).encode("utf-8")).hexdigest()
-        folder_key = "/".join((account, *folder_parts))
-        tracked = registry.get(folder_key, {})
-        if not isinstance(tracked, dict):
-            raise ValueError("Invalid Yemot folder upload registry")
-        # Dict order is upload order, including when an old file name is assigned again.
-        tracked = {
-            name: identity for name, identity in tracked.items()
-            if (name != uploaded_name and re.fullmatch(r"[0-9]+\.wav", name, re.IGNORECASE)
-                and identity and audio_files.get(name) == identity)
-        }
-        tracked[uploaded_name] = uploaded_identity
-        registry[folder_key] = tracked
-        save_json(YEMOT_UPLOADS_FILE, registry)
 
-        excess = len(audio_files) - MAX_FILES_PER_FOLDER
-        for name in list(tracked)[:max(0, excess)]:
-            if name == uploaded_name:
-                break
-            path = f"{yemot_path.rstrip('/')}/{name}"
+def _sport_directory(folder, token):
+    folder = _sport_folder(folder)
+    resp = requests.get(YEMOT_LIST_URL, params={"token": token, "path": folder}, timeout=(8, 30))
+    resp.raise_for_status()
+    d=resp.json()
+    if d.get("responseStatus")!="OK" or not isinstance(d.get("files"),list):
+        raise RuntimeError("Directory listing not confirmed")
+    return {f["name"]:f for f in d["files"] if isinstance(f,dict)
+            and isinstance(f.get("name"),str) and f.get("exists",True)}
+
+
+def _sport_numbered(files):
+    result=[(int(name.split(".")[0]),name) for name in files
+            if re.fullmatch(r"\d+\.wav",name,re.IGNORECASE)]
+    result.sort()
+    # Ambiguous duplicate numeric slots must not be moved or deleted.
+    if len({num for num,_ in result}) != len(result):
+        raise RuntimeError("Duplicated numeric WAV slot; retention skipped")
+    return result
+
+
+def _sport_file_action(token,action,paths,target=None):
+    for path in paths + ([target] if target else []):
+        parts=_yemot_path_parts(path)
+        if parts[:-1] not in SPORT_FOLDERS or not re.fullmatch(r"\d+\.wav",parts[-1],re.IGNORECASE):
+            raise ValueError("Non-article path rejected")
+    if target and _yemot_path_parts(target)[:-1] != _yemot_path_parts(paths[0])[:-1]:
+        raise ValueError("Cross-folder move refused")
+    if any(_yemot_path_parts(p)[:-1] != _yemot_path_parts(paths[0])[:-1] for p in paths):
+        raise ValueError("Mixed-folder batch refused")
+    payload={"token":token,"action":action}
+    payload.update({f"what{i}":path for i,path in enumerate(paths)})
+    if target:
+        payload["target"]=target
+    r=requests.post(YEMOT_FILE_ACTION_URL,data=payload,timeout=(8,90))
+    r.raise_for_status()
+    d=r.json()
+    return d if isinstance(d,dict) else {}
+
+
+def _sport_retention(folder, token, *, nightly=False):
+    """Same retention policy as Telegram: daily 150 newest and safe renumbering.
+    At slot 950 the same rollover executes immediately. Only numeric WAVs are eligible.
+    """
+    folder=_sport_folder(folder)
+    files=_sport_directory(folder,token)
+    numbered=_sport_numbered(files)
+    if not numbered:
+        return True
+    high=numbered[-1][0]
+    if nightly:
+        if len(numbered)<=SPORT_KEEP_RECENT and high<SPORT_RENUMBER_THRESHOLD:
+            return True
+    elif high<SPORT_ROLLOVER_THRESHOLD-1:
+        return True
+    keep=numbered[-SPORT_KEEP_RECENT:]
+    keep_names={name for _,name in keep}
+    old=[name for _,name in numbered if name not in keep_names]
+    protected={n:_yemot_audio_identity(f) for n,f in files.items()
+               if not re.fullmatch(r"\d+\.wav",n,re.IGNORECASE)}
+    for i in range(0,len(old),15):
+        batch=old[i:i+15]
+        # Do not delete a name that was overwritten after the original listing.
+        current=_sport_directory(folder,token)
+        safe=[n for n in batch if _yemot_audio_identity(files[n])
+              and n in current and _yemot_audio_identity(current[n])==_yemot_audio_identity(files[n])]
+        if safe:
             try:
-                result = requests.get(
-                    YEMOT_FILE_ACTION_URL,
-                    params={"token": token, "action": "delete", "what": path},
-                    timeout=(8, 30),
-                )
-                result.raise_for_status()
-                deletion = result.json()
-                reports = deletion.get("reports") or []
-                confirmed = any(
-                    isinstance(report, dict) and report.get("success") is True
-                    and _yemot_path_parts(report.get("what")) == (*folder_parts, name)
-                    for report in reports
-                )
-                if deletion.get("responseStatus") != "OK" or deletion.get("success") is not True or not confirmed:
-                    logger.warning("Yemot did not confirm deletion of %s", path)
-                    break
-                tracked.pop(name)
-                save_json(YEMOT_UPLOADS_FILE, registry)
-                logger.info("Yemot cleanup: removed %s", path)
-            except (requests.exceptions.RequestException, ValueError, AttributeError) as exc:
-                logger.warning("Yemot deletion failed for %s (%s)", path, _yemot_request_error(exc))
-                break
-    except Exception as exc:
-        logger.warning("Yemot folder cleanup failed for %s (%s); upload was already confirmed",
-                       yemot_path, _yemot_request_error(exc))
+                result=_sport_file_action(token,"delete",[folder+n for n in safe])
+                if result.get("responseStatus")!="OK":
+                    logger.warning("Sports retention: deletion batch not fully confirmed in %s",folder)
+                    return False
+            except Exception as e:
+                logger.warning("Sports retention: batch error %s (%s)",folder,_yemot_request_error(e))
+                return False
+    current=_sport_directory(folder,token)
+    if any(n in current for n in old):
+        logger.warning("Sports retention: old audio remains in %s; no renumbering attempted.",folder)
+        return False
+    # New external uploads or modified files abort renumbering instead of risking collisions.
+    current_numbered=_sport_numbered(current)
+    if set(n for _,n in current_numbered)!=keep_names:
+        logger.warning("Sports retention: folder changed during cleanup %s; no renumbering attempted.",folder)
+        return False
+    if any(_yemot_audio_identity(files[n])!=_yemot_audio_identity(current[n]) for n in keep_names):
+        logger.warning("Sports retention: a kept recording changed in %s; skipped moves.",folder)
+        return False
+    should_renumber=high>=SPORT_RENUMBER_THRESHOLD or not nightly
+    if should_renumber:
+        occupied=set(current)
+        for slot,(_,name) in enumerate(keep):
+            dest=f"{slot:03d}.wav"
+            if name==dest:
+                continue
+            # Never overwrite a surviving recording or a protected filename.
+            if dest in occupied:
+                logger.warning("Sports retention: occupied target in %s; stopping safely.",folder)
+                return False
+            try:
+                d=_sport_file_action(token,"move",[folder+name],target=folder+dest)
+                reports=d.get("reports") or []
+                if d.get("responseStatus")!="OK" or d.get("success") is False or any(
+                    isinstance(report,dict) and report.get("success") is False for report in reports
+                ):
+                    logger.warning("Sports retention: move not confirmed in %s; original retained.",folder)
+                    return False
+            except Exception as e:
+                logger.warning("Sports retention: move failed in %s (%s); original retained.",folder,_yemot_request_error(e))
+                return False
+            occupied.remove(name);occupied.add(dest)
+    final=_sport_directory(folder,token)
+    final_wavs=_sport_numbered(final)
+    protected_ok=all(name in final and _yemot_audio_identity(final[name])==identity for name,identity in protected.items())
+    expected_names={f"{i:03d}.wav" for i in range(len(keep))} if should_renumber else keep_names
+    expected_sizes={f"{i:03d}.wav" if should_renumber else name: str(files[name].get("size",""))
+                    for i,(_,name) in enumerate(keep)}
+    sizes_ok=all(name in final and str(final[name].get("size",""))==size
+                 for name,size in expected_sizes.items())
+    if not protected_ok or not sizes_ok or set(n for _,n in final_wavs)!=expected_names:
+        logger.warning("Sports retention: final verification not confirmed in %s.",folder)
+        return False
+    logger.info("Sports retention verified: %s, before=%d, deleted=%d, kept=%d, renumbered=%s",
+                folder,len(numbered),len(old),len(keep),should_renumber)
+    return True
+
+
+def cleanup_yemot_folder(yemot_path, upload_response, token):
+    """After a confirmed upload, check the slot limit. Never touch other folders."""
+    try:
+        _sport_retention(yemot_path,token,nightly=False)
+    except Exception as e:
+        logger.warning("Sports retention failed (%s); upload already confirmed.",_yemot_request_error(e))
+
+
+def _sports_nightly_if_due():
+    global _sports_maintenance_next
+    if DRY_RUN or not YEMOT_TOKEN:
+        return
+    now=time.time()
+    if now<_sports_maintenance_next:
+        return
+    # The free server may cold-start; a successful sweep is idempotent if state is lost.
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    local=datetime.now(ZoneInfo("Asia/Jerusalem"))
+    _sports_maintenance_next=now+600
+    if not 5<=local.hour<=9:
+        return
+    today=local.date().isoformat()
+    saved=load_json(SPORT_MAINTENANCE_FILE,{})
+    if isinstance(saved,dict) and saved.get("last_completed")==today:
+        return
+    try:
+        token=get_yemot_token()
+        ok=True
+        for i in range(1,6):
+            ok=_sport_retention(f"ivr2:3/2/{i}/",token,nightly=True) and ok
+        if ok:
+            save_json(SPORT_MAINTENANCE_FILE,{"last_completed":today})
+            logger.info("Sports nightly retention complete: five sports folders verified.")
+    except Exception as e:
+        logger.warning("Sports nightly retention will retry later (%s)",_yemot_request_error(e))
 
 def upload_to_yemot(file_path, yemot_path):
     global _CACHED_YEMOT_TOKEN
@@ -2099,6 +1970,7 @@ async def worker_loop(state, state_lock):
     """עובד יחיד: כתבה אחת בכל פעם; כישלון עובר לניסיון חוזר מתוזמן ולא תוקע את כל התור."""
     while True:
         try:
+            await asyncio.to_thread(_sports_nightly_if_due)
             item, waiting, is_retry = await choose_next_work(state, state_lock)
             if item is None:
                 await asyncio.sleep(1)

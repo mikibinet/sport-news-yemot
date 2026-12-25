@@ -46,6 +46,12 @@ def _yemot_request_error(exc):
     return type(exc).__name__
 
 
+def _yemot_headers(token):
+    if not token or not token.strip():
+        raise RuntimeError("Missing Yemot credentials")
+    return {"Authorization": token.strip()}
+
+
 def get_yemot_token(force_refresh=False):
     global _CACHED_YEMOT_TOKEN, _LAST_LOGIN_FAIL_AT
     if YEMOT_STATIC_TOKEN:
@@ -810,11 +816,11 @@ def _sport_folder(path):
 
 def _sport_directory(folder, token):
     folder = _sport_folder(folder)
-    resp = requests.get(YEMOT_LIST_URL, params={"token": token, "path": folder}, timeout=(8, 30))
+    resp = requests.post(YEMOT_LIST_URL, data={"path": folder}, headers=_yemot_headers(token), timeout=(8, 60))
     resp.raise_for_status()
     d=resp.json()
     if d.get("responseStatus")!="OK" or not isinstance(d.get("files"),list):
-        raise RuntimeError("Directory listing not confirmed")
+        raise RuntimeError(f"Directory listing not confirmed: {str(d.get('responseStatus','unknown'))[:24]} / code {d.get('messageCode','unknown')}")
     return {f["name"]:f for f in d["files"] if isinstance(f,dict)
             and isinstance(f.get("name"),str) and f.get("exists",True)}
 
@@ -838,11 +844,11 @@ def _sport_file_action(token,action,paths,target=None):
         raise ValueError("Cross-folder move refused")
     if any(_yemot_path_parts(p)[:-1] != _yemot_path_parts(paths[0])[:-1] for p in paths):
         raise ValueError("Mixed-folder batch refused")
-    payload={"token":token,"action":action}
+    payload={"action":action}
     payload.update({f"what{i}":path for i,path in enumerate(paths)})
     if target:
         payload["target"]=target
-    r=requests.post(YEMOT_FILE_ACTION_URL,data=payload,timeout=(8,90))
+    r=requests.post(YEMOT_FILE_ACTION_URL,data=payload,headers=_yemot_headers(token),timeout=(8,90))
     r.raise_for_status()
     d=r.json()
     return d if isinstance(d,dict) else {}
@@ -973,12 +979,13 @@ def _sports_nightly_if_due():
 
 def upload_to_yemot(file_path, yemot_path):
     global _CACHED_YEMOT_TOKEN
+    yemot_path = _sport_folder(yemot_path)
     token = get_yemot_token()
     with open(file_path, "rb") as f:
         files = {"file": (os.path.basename(file_path), f, "audio/wav")}
-        params = {"token": token, "path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
+        params = {"path": yemot_path, "convertAudio": "1", "autoNumbering": "true"}
         try:
-            r = requests.post(YEMOT_API_URL, params=params, files=files, timeout=(15, 240))
+            r = requests.post(YEMOT_API_URL, params=params, files=files, headers=_yemot_headers(token), timeout=(15, 240))
             r.raise_for_status()
             res = r.json()
         except requests.exceptions.RequestException as exc:
@@ -2196,7 +2203,8 @@ async def main_loop(once=False):
                 token = await asyncio.to_thread(get_yemot_token)
                 await asyncio.to_thread(_sport_directory, "ivr2:3/2/5/", token)
             except Exception as exc:
-                raise RuntimeError(f"Yemot read-only credential check failed: {_yemot_request_error(exc)}") from None
+                detail = str(exc) if isinstance(exc, RuntimeError) and str(exc).startswith("Directory listing not confirmed:") else _yemot_request_error(exc)
+                raise RuntimeError(f"Yemot read-only credential check failed: {detail}") from None
             logger.info("Yemot read-only credential check passed.")
         await scanner_loop(state, state_lock, feeds, once=True)
         await worker_loop(state, state_lock, once=True)
@@ -2238,7 +2246,7 @@ def check_feed(name, check_yemot=False):
             logger.error("Set YEMOT_TOKEN or YEMOT_PHONE and YEMOT_PASS before checking the folder.")
             return 1
         try:
-            response = requests.get(YEMOT_LIST_URL, params={"token": get_yemot_token(), "path": path},
+            response = requests.post(YEMOT_LIST_URL, data={"path": path}, headers=_yemot_headers(get_yemot_token()),
                                     timeout=(8, 20))
             response.raise_for_status()
             if response.json().get("responseStatus") != "OK":

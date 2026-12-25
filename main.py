@@ -1396,6 +1396,36 @@ def article_identity_keys(title, url):
     return keys
 
 
+def reset_bootstrap_on_update(state, revision):
+    if state.get("bootstrap_revision") != revision:
+        state["bootstrap_revision"] = revision
+        state["bootstrapped_feeds"] = []
+        state["bootstrap_complete"] = False
+        logger.info("New code/feed revision: one initial article per available source.")
+
+
+def update_revision():
+    digest = hashlib.sha256()
+    for path in (__file__, FEEDS_FILE):
+        with open(path, "rb") as handle:
+            digest.update(handle.read())
+    return digest.hexdigest()
+
+
+def uploaded_article_was_seen(state, name, title, link):
+    keys = state.get("uploaded_article_keys", {}).get(name, [])
+    return bool(set(article_identity_keys(title, link)).intersection(keys))
+
+
+def remember_uploaded_article(state, name, title, link):
+    keys = state.setdefault("uploaded_article_keys", {}).setdefault(name, [])
+    for key in article_identity_keys(title, link):
+        if key not in keys:
+            keys.append(key)
+    if len(keys) > MAX_ARTICLE_KEYS_PER_FEED:
+        del keys[:-MAX_ARTICLE_KEYS_PER_FEED]
+
+
 def remember_feed_article(state, feed_name, title, url):
     registry = state.setdefault("feed_article_keys", {})
     values = registry.setdefault(feed_name, [])
@@ -1656,30 +1686,36 @@ def scan_and_enqueue(state, snapshots, feed_configs):
             # מקור ריק/לא זמין לא נחשב מאותחל; מנסים שוב בסריקה הבאה.
             if not entries:
                 continue
-            dated_entries = [item for item in entries if item.get("published_epoch") is not None]
-            newest = max(dated_entries, key=lambda item: item.get("published_epoch", 0)) if dated_entries else min(
-                entries, key=lambda item: item.get("index", 0)
-            )
-            already_uploaded = feed_article_was_seen(state, name, newest["entry"].get("title", ""), newest["entry"].get("link", ""))
+            # Choose the latest article not known to have been uploaded previously.
+            # Older seen-but-not-uploaded items are eligible only for this one-time update.
+            ordered = sorted(entries, key=lambda item: (
+                item.get("published_epoch") is not None,
+                item.get("published_epoch") or 0, -item.get("index", 0)), reverse=True)
+            pending = [*state.get("queue", []), *state.get("retry_queue", [])]
+            if state.get("in_flight"):
+                pending.append(state["in_flight"])
+            pending_keys = set()
+            for queued in pending:
+                if queued.get("feed_cfg", {}).get("name") == name:
+                    ent=queued.get("entry", {})
+                    pending_keys.update(article_identity_keys(ent.get("title", ""), ent.get("link", "")))
+            newest = next((item for item in ordered if
+                not uploaded_article_was_seen(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
+                and not manual_article_was_uploaded(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
+                and not pending_keys.intersection(article_identity_keys(item["entry"].get("title", ""), item["entry"].get("link", "")))
+            ), None)
             for item in entries:
                 remember_guid(state, name, item["guid"])
                 remember_feed_article(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
-
-            if already_uploaded or manual_article_was_uploaded(
-                state, name, newest["entry"].get("title", ""), newest["entry"].get("link", "")
-            ):
-                duplicate_counts["manual"] += 1
-                logger.info(f"  [{name}] Bootstrap latest article already registered as manually uploaded; skipped duplicate.")
-            else:
+            if newest is not None:
                 candidates.append({
                     **make_queue_item(feed_cfg, newest),
                     "feed_order": feed_order,
                     "index": newest.get("index", 0),
                 })
-                logger.info(
-                    f"  [{name}] Bootstrap complete: latest article selected: "
-                    f"{newest['entry'].get('title', '')[:100]}"
-                )
+                logger.info("  [%s] Update bootstrap: one article selected: %s",name,newest["entry"].get("title", "")[:100])
+            else:
+                logger.info("  [%s] Update bootstrap: no unuploaded article available; no duplicate created.",name)
             bootstrapped.add(name)
             continue
 
@@ -2005,6 +2041,9 @@ async def worker_loop(state, state_lock, once=False):
                 active = state.get("in_flight")
                 if active and active.get("guid") == guid:
                     state["in_flight"] = None
+                if process_result == "uploaded":
+                    ent=item.get("entry", {})
+                    remember_uploaded_article(state,feed_cfg.get("name","unknown"),ent.get("title",""),ent.get("link",""))
                 if process_result in ("uploaded", "dry_run"):
                     state.pop("tts_rate_limit_count", None)
                     state.pop("tts_resume_epoch", None)
@@ -2092,6 +2131,10 @@ async def main_loop(once=False):
         state["feed_article_keys"] = {}
     if not isinstance(state.get("manual_article_keys"), dict):
         state["manual_article_keys"] = {}
+    if not isinstance(state.get("uploaded_article_keys"), dict):
+        # During the initial migration the existing feed keys are the confirmed Render upload titles.
+        state["uploaded_article_keys"] = copy.deepcopy(state["feed_article_keys"]) if not state.get("bootstrapped_feeds") else {}
+    reset_bootstrap_on_update(state, update_revision())
     if not isinstance(state.get("queue"), list):
         logger.warning("Saved queue was invalid; starting with an empty queue.")
         state["queue"] = []

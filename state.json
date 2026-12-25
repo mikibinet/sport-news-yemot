@@ -154,7 +154,9 @@
       "542722",
       "542726",
       "542724",
-      "542727"
+      "542727",
+      "542710",
+      "542729"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -329,7 +331,8 @@
       "https://www.ynet.co.il/sport/worldbasketball/article/sym93bswml",
       "https://www.ynet.co.il/sport/article/bkl4zuo117l",
       "https://www.ynet.co.il/sport/worldsoccer/article/hkadiiowql",
-      "https://www.ynet.co.il/sport/article/hjja1ps11xe"
+      "https://www.ynet.co.il/sport/article/hjja1ps11xe",
+      "https://www.ynet.co.il/sport/article/one542710"
     ]
   },
   "feed_article_keys": {
@@ -906,7 +909,11 @@
       "url:f054067eea4b34a6b2132afc199feb56a1ba8602e9507f6df669b2d6b44615af",
       "title:d96630ed1299115edc6be920915ea7497df22ba66711dbb0073aae0be9aaa78b",
       "url:e2e24e7f50b0642f4fef8b9f0034e0f614d4b2bb6a590b6ccf9e2e8380a31739",
-      "title:e2d4f8d0d43bab91876feae42678143ffde9ab15b6dae78dbb74677eb9b7b228"
+      "title:e2d4f8d0d43bab91876feae42678143ffde9ab15b6dae78dbb74677eb9b7b228",
+      "url:a2767b14997b75617adc202f2e2294aeb64c016ed5316b7cf79b942941fbd783",
+      "title:340cb5b2fed6a479481afb5909766fa19689d35ded0ee554b8f87a55081c9baa",
+      "url:4ed2100f079a72bd900d6d330b7d1c8e28f4a5691a46aeedc9de119200376079",
+      "title:b590c3864be6b37d1b5b326204408f91157cb91a90bdff17955e67cbe9d6e917"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -983,7 +990,9 @@
       "url:70e0dd7ecfb42cac723f91004149ea8bf6eb38aa0b17ca73077bf3420a9766cc",
       "title:36763e0529aeb721da860cfab0327ab4cd82610657ecf8ec1bb3a23c2b2b7a90",
       "url:5c70dcb28f1034a58a93cae09c73cdd0dbc59712c9c6ed7b2e0390cfaa90d7f4",
-      "title:5cde1c497d302d27b18f5d57ec3abfaa2a79fe4b4c1f14511cbd419ec546818b"
+      "title:5cde1c497d302d27b18f5d57ec3abfaa2a79fe4b4c1f14511cbd419ec546818b",
+      "url:e411f4d8ee02883dac07f16b4089315204d338ba4cb9f1afb2eea791bc21e732",
+      "title:5624e41b1aa8f4092acbe2a91edafbedfa6c252a57d30b81bcecf41ab974a0b6"
     ]
   },
   "manual_article_keys": {},
@@ -1052,7 +1061,11 @@
       "url:f054067eea4b34a6b2132afc199feb56a1ba8602e9507f6df669b2d6b44615af",
       "title:d96630ed1299115edc6be920915ea7497df22ba66711dbb0073aae0be9aaa78b",
       "url:e2e24e7f50b0642f4fef8b9f0034e0f614d4b2bb6a590b6ccf9e2e8380a31739",
-      "title:e2d4f8d0d43bab91876feae42678143ffde9ab15b6dae78dbb74677eb9b7b228"
+      "title:e2d4f8d0d43bab91876feae42678143ffde9ab15b6dae78dbb74677eb9b7b228",
+      "url:a2767b14997b75617adc202f2e2294aeb64c016ed5316b7cf79b942941fbd783",
+      "title:340cb5b2fed6a479481afb5909766fa19689d35ded0ee554b8f87a55081c9baa",
+      "url:4ed2100f079a72bd900d6d330b7d1c8e28f4a5691a46aeedc9de119200376079",
+      "title:b590c3864be6b37d1b5b326204408f91157cb91a90bdff17955e67cbe9d6e917"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -1060,7 +1073,9 @@
       "url:9b1053545aabcf66356b015afd01bac00a40949639f2ee12bfbe1b8c5b74ec83",
       "title:03d020451c368f26c0576c606d685376d1aef5bfab2ff70a444a8f8ec34669f0",
       "url:5c70dcb28f1034a58a93cae09c73cdd0dbc59712c9c6ed7b2e0390cfaa90d7f4",
-      "title:5cde1c497d302d27b18f5d57ec3abfaa2a79fe4b4c1f14511cbd419ec546818b"
+      "title:5cde1c497d302d27b18f5d57ec3abfaa2a79fe4b4c1f14511cbd419ec546818b",
+      "url:e411f4d8ee02883dac07f16b4089315204d338ba4cb9f1afb2eea791bc21e732",
+      "title:5624e41b1aa8f4092acbe2a91edafbedfa6c252a57d30b81bcecf41ab974a0b6"
     ]
   },
   "bootstrap_revision": "eebe1f61629753070b80218588c4eb2daee29e6f6e0a9ebf307e0c163029cbf9",
@@ -1111,7 +1126,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 34,
+  "processed_since_retry": 37,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

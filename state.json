@@ -94,7 +94,8 @@
       "26270aa63b87080a52a8fece5eed5d6b52574c7d96f80f78474a5c36e6ae4ba9",
       "aab57a565dca538580202ee1d0a313dc5a504da277fdbef41f97019ed4b5398b",
       "dfd6626780054e7db66874e8b0a9225c8416738f21c362a1a26135ea4bf525b6",
-      "caf700cb99261784e879076b9cab2600a3e41d2f1940d98024b943cc82a5ce58"
+      "caf700cb99261784e879076b9cab2600a3e41d2f1940d98024b943cc82a5ce58",
+      "b9108a0046472412fe5deed39915cdbf691328ce1459100b0f66177b14190f4b"
     ],
     "one": [
       "541667",
@@ -379,7 +380,8 @@
       "https://www.ynet.co.il/sport/article/one542714",
       "https://www.ynet.co.il/sport/article/r1lqnoi11mx",
       "https://www.ynet.co.il/sport/israelibasketball/article/hkrgdso11xl",
-      "https://www.ynet.co.il/sport/israelisoccer/article/bjzwokhzmg"
+      "https://www.ynet.co.il/sport/israelisoccer/article/bjzwokhzmg",
+      "https://www.ynet.co.il/sport/israelisoccer/article/r1xzxxh11mx"
     ]
   },
   "feed_article_keys": {
@@ -871,7 +873,9 @@
       "url:dfd6626780054e7db66874e8b0a9225c8416738f21c362a1a26135ea4bf525b6",
       "title:60067baf61a41db18b7489ca34687ee8885034a052a4ad7557391ca3d83eeee0",
       "url:caf700cb99261784e879076b9cab2600a3e41d2f1940d98024b943cc82a5ce58",
-      "title:0ace21c85aba43cbce109677f102f7666e41a6c68f5ec1bccec4e0d2e8eb343b"
+      "title:0ace21c85aba43cbce109677f102f7666e41a6c68f5ec1bccec4e0d2e8eb343b",
+      "url:b9108a0046472412fe5deed39915cdbf691328ce1459100b0f66177b14190f4b",
+      "title:caeefbaf902d4d44ef3a250404237c355214772b7fefe09733bc88ff23c39b95"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -1157,7 +1161,9 @@
       "url:6ee3432ea295805ad301187a200c3e437499fbeff7ed930b506bd61bc3831804",
       "title:084e9e91d176790637a7a506507ae1c5024c0bef73af8c37dc675e8ad1f09b32",
       "url:f92c77076d618b4db946445980aa54e48b4e5b3d3685685dbc558eff3d334c4f",
-      "title:39ae969ed325ccd69d026ff3e3444ad2f0145c40c64f1735b51e3b7fcdc0d7a0"
+      "title:39ae969ed325ccd69d026ff3e3444ad2f0145c40c64f1735b51e3b7fcdc0d7a0",
+      "url:ddeabb2af068b30de64554777af5c4ac557c25ffb24d3892877b85d873e06307",
+      "title:733d6b410c7f6c43a94240471d31aa7bcd2e1307ba8c6b48de52224d2e69120f"
     ]
   },
   "manual_article_keys": {},
@@ -1251,7 +1257,9 @@
       "url:dfd6626780054e7db66874e8b0a9225c8416738f21c362a1a26135ea4bf525b6",
       "title:60067baf61a41db18b7489ca34687ee8885034a052a4ad7557391ca3d83eeee0",
       "url:caf700cb99261784e879076b9cab2600a3e41d2f1940d98024b943cc82a5ce58",
-      "title:0ace21c85aba43cbce109677f102f7666e41a6c68f5ec1bccec4e0d2e8eb343b"
+      "title:0ace21c85aba43cbce109677f102f7666e41a6c68f5ec1bccec4e0d2e8eb343b",
+      "url:b9108a0046472412fe5deed39915cdbf691328ce1459100b0f66177b14190f4b",
+      "title:caeefbaf902d4d44ef3a250404237c355214772b7fefe09733bc88ff23c39b95"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -1322,7 +1330,9 @@
       "url:b40e141867a4c9d38e6fe73165b3dbc6de0a1bb80aba96a1f5829dbfb53a96b4",
       "title:8557397fe1285811c55f3b89fc437742a298540a0ef2645d09ff96c2dd665ac8",
       "url:f92c77076d618b4db946445980aa54e48b4e5b3d3685685dbc558eff3d334c4f",
-      "title:39ae969ed325ccd69d026ff3e3444ad2f0145c40c64f1735b51e3b7fcdc0d7a0"
+      "title:39ae969ed325ccd69d026ff3e3444ad2f0145c40c64f1735b51e3b7fcdc0d7a0",
+      "url:ddeabb2af068b30de64554777af5c4ac557c25ffb24d3892877b85d873e06307",
+      "title:733d6b410c7f6c43a94240471d31aa7bcd2e1307ba8c6b48de52224d2e69120f"
     ]
   },
   "bootstrap_revision": "f2452741238f7e2e3c1a89e0934bcb9b5ac6673b3ec5a63c5eda5088f221589c",
@@ -1374,7 +1384,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 79,
+  "processed_since_retry": 81,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

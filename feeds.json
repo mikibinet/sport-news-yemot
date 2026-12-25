@@ -41,16 +41,9 @@
       "yemot_path": "ivr2:3/2/4/"
     },
     {
-      "name": "israel_sport",
-      "display_name": "ישראל ספורט",
-      "url": "https://isport.co.il/feed/",
-      "wordpress_posts_url": "https://isport.co.il/wp-json/wp/v2/posts?per_page=10&_fields=id,link,title,excerpt,date_gmt",
-      "scrape_urls": [
-        "https://isport.co.il/",
-        "https://www.isport.co.il/"
-      ],
-      "scrape_mode": "wordpress",
-      "scrape_max_items": 60,
+      "name": "ynet_sport",
+      "display_name": "ynet ספורט",
+      "url": "https://www.ynet.co.il/Integration/StoryRss3.xml",
       "yemot_path": "ivr2:3/2/5/"
     }
   ]

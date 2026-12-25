@@ -1547,7 +1547,7 @@ def make_queue_item(feed_cfg, normalized):
             "display_name": feed_cfg.get("display_name", feed_cfg["name"]),
             "yemot_path": feed_cfg["yemot_path"],
         },
-        "entry": normalized["entry"],
+        "entry": {key: normalized["entry"].get(key, "") for key in ("id", "link", "title")},
         "guid": normalized["guid"],
         "published_epoch": normalized.get("published_epoch"),
         "attempts": 0,
@@ -1660,11 +1660,12 @@ def scan_and_enqueue(state, snapshots, feed_configs):
             newest = max(dated_entries, key=lambda item: item.get("published_epoch", 0)) if dated_entries else min(
                 entries, key=lambda item: item.get("index", 0)
             )
+            already_uploaded = feed_article_was_seen(state, name, newest["entry"].get("title", ""), newest["entry"].get("link", ""))
             for item in entries:
                 remember_guid(state, name, item["guid"])
                 remember_feed_article(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
 
-            if manual_article_was_uploaded(
+            if already_uploaded or manual_article_was_uploaded(
                 state, name, newest["entry"].get("title", ""), newest["entry"].get("link", "")
             ):
                 duplicate_counts["manual"] += 1
@@ -1873,7 +1874,7 @@ def process_queued_article(item):
     return "uploaded"
 
 
-async def scanner_loop(state, state_lock, feed_configs):
+async def scanner_loop(state, state_lock, feed_configs, once=False):
     """סריקה ראשונה מיד, ואז בקצב של 30 שניות בלי לחסום את עובד הקריינות."""
     scan_number = 0
     loop = asyncio.get_running_loop()
@@ -1899,7 +1900,11 @@ async def scanner_loop(state, state_lock, feed_configs):
                 save_json(STATE_FILE, state)
                 log_scan_summary(scan_number, snapshots, result, state, len(feed_configs))
         except Exception as e:
-            logger.exception(f"Scanner error on scan #{scan_number}: {e}")
+            logger.exception("Scanner error on scan #%s: %s",scan_number,type(e).__name__)
+            if once:
+                raise
+        if once:
+            return
 
         # קצב לפי תחילת סריקה; אם סריקה ארכה מעל 30 שניות, הבאה תתחיל מיד.
         next_scan_at += SCAN_INTERVAL_SECONDS
@@ -1966,15 +1971,23 @@ def _record_tts_pause(state, error, now):
     return delay
 
 
-async def worker_loop(state, state_lock):
+async def worker_loop(state, state_lock, once=False):
     """עובד יחיד: כתבה אחת בכל פעם; כישלון עובר לניסיון חוזר מתוזמן ולא תוקע את כל התור."""
+    deadline = time.monotonic() + 7*60 if once else float("inf")
+    attempted = 0
     while True:
         try:
+            if once and (attempted >= MAX_QUEUE_SIZE or time.monotonic() >= deadline):
+                logger.info("Batch budget reached; pending work saved for the next run.")
+                return
             await asyncio.to_thread(_sports_nightly_if_due)
             item, waiting, is_retry = await choose_next_work(state, state_lock)
             if item is None:
+                if once:
+                    return
                 await asyncio.sleep(1)
                 continue
+            attempted += 1
 
             feed_cfg = item.get("feed_cfg", {})
             feed_name = feed_cfg.get("display_name", feed_cfg.get("name", "unknown"))
@@ -2019,7 +2032,7 @@ async def worker_loop(state, state_lock):
                     delay = min(RETRY_MAX_SECONDS, RETRY_INITIAL_SECONDS * (2 ** min(attempts - 1, 5)))
                     delay = max(delay, tts_delay)
                     active["retry_after_epoch"] = now + delay
-                    active["last_error"] = str(e)[:500]
+                    active["last_error"] = type(e).__name__
                     active["is_retry"] = False
                     state.setdefault("retry_queue", []).append(active)
                     feed_name = active.get("feed_cfg", {}).get("display_name", active.get("feed_cfg", {}).get("name", "unknown"))
@@ -2042,12 +2055,12 @@ async def worker_loop(state, state_lock):
                 logger.error(
                     f"❌ Processing failed [{feed_name}] (attempt {attempts}); "
                     f"saved for retry in {delay}s. The main queue will continue. "
-                    f"{title} | {e}"
+                    f"{title} | {type(e).__name__}"
                 )
             await asyncio.sleep(1)
 
 
-async def main_loop():
+async def main_loop(once=False):
     logger.info("=== BOT STARTED: NO GOOGLE NEWS, FIFO QUEUE, MANUAL DEDUPE, 30-SECOND SCAN ===")
     logger.info(
         f"Settings: scan={SCAN_INTERVAL_SECONDS}s | trim waiting queue at {MAX_QUEUE_SIZE} to {QUEUE_KEEP_AFTER_TRIM} | "
@@ -2064,7 +2077,9 @@ async def main_loop():
     if DRY_RUN:
         logger.warning("DRY_RUN is enabled: audio will be generated, but nothing will be uploaded to Yemot.")
     elif not YEMOT_TOKEN:
-        logger.error("YEMOT_PHONE / YEMOT_PASS are missing; article uploads cannot succeed until they are configured.")
+        logger.error("Yemot credentials are missing.")
+        if once:
+            raise RuntimeError("Missing Yemot credentials")
 
     state = load_json(STATE_FILE, {})
     if not isinstance(state, dict):
@@ -2131,10 +2146,23 @@ async def main_loop():
         f"bootstrapped={len(state.get('bootstrapped_feeds', []))}/{len(feeds)}"
     )
 
-    await asyncio.gather(
-        scanner_loop(state, state_lock, feeds),
-        worker_loop(state, state_lock),
-    )
+    if once:
+        if not DRY_RUN:
+            # Read-only authentication check before any article uploads or retention.
+            try:
+                token = await asyncio.to_thread(get_yemot_token)
+                await asyncio.to_thread(_sport_directory, "ivr2:3/2/5/", token)
+            except Exception as exc:
+                raise RuntimeError(f"Yemot read-only credential check failed: {_yemot_request_error(exc)}") from None
+            logger.info("Yemot read-only credential check passed.")
+        await scanner_loop(state, state_lock, feeds, once=True)
+        await worker_loop(state, state_lock, once=True)
+        logger.info("SCHEDULED BATCH COMPLETE | waiting=%d | retry pending=%d",len(state.get("queue",[])),len(state.get("retry_queue",[])))
+    else:
+        await asyncio.gather(
+            scanner_loop(state, state_lock, feeds),
+            worker_loop(state, state_lock),
+        )
 
 def check_feed(name, check_yemot=False):
     feed = next((feed for feed in load_feed_configs() if feed["name"] == name), None)
@@ -2185,15 +2213,19 @@ if __name__ == "__main__":
     parser.add_argument("--check-feed", metavar="NAME", help="Read a source and prepare its latest article without uploading")
     parser.add_argument("--check-yemot", action="store_true", help="Also check read access to the destination folder")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--once", action="store_true", help="One scan and bounded queue processing, then exit")
     args = parser.parse_args()
     if args.check_feed:
         sys.exit(check_feed(args.check_feed, args.check_yemot))
     if args.check_yemot:
         parser.error("--check-yemot requires --check-feed")
-    if os.environ.get("RENDER_SERVICE_TYPE") == "web" and not args.worker:
+    if args.once:
+        asyncio.run(main_loop(once=True))
+    elif os.environ.get("RENDER_SERVICE_TYPE") == "web" and not args.worker:
         from keep_alive import run_web_service
 
         run_web_service()
     else:
         asyncio.run(main_loop())
+
 

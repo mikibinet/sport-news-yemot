@@ -1,3 +1,17 @@
 {
-  "seen_guids": {}
+  "seen_guids": {},
+  "feed_article_keys": {
+    "sport": [
+      "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796"
+    ],
+    "walla_sport": [
+      "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796"
+    ],
+    "sport5": [
+      "title:f1f8ae72266d1f4f663980d3d8840f3f8dbff2424938500cc855af3223c33d93"
+    ],
+    "one": [
+      "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da"
+    ]
+  }
 }

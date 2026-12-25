@@ -162,7 +162,9 @@
       "542727",
       "542710",
       "542729",
-      "542730"
+      "542730",
+      "542732",
+      "542731"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -931,7 +933,11 @@
       "url:4ed2100f079a72bd900d6d330b7d1c8e28f4a5691a46aeedc9de119200376079",
       "title:b590c3864be6b37d1b5b326204408f91157cb91a90bdff17955e67cbe9d6e917",
       "url:dca1da2f3c89247e1ebf8f8e04a6c76d6fb051bd58351cae377b2b9d7b714e22",
-      "title:2613194a73771a5e6024578b2f2676269d1db179aedd898bf5971fc7c232eeb9"
+      "title:2613194a73771a5e6024578b2f2676269d1db179aedd898bf5971fc7c232eeb9",
+      "url:47c38dd8c95e5bd681e789a8a6b3608cb766c4d669525e04b614ce083af61a44",
+      "title:8b9053458181d7a0068879e05768c82a300ad9208888a0ed03c3ae8d8e2df1bd",
+      "url:2272bc87bd6c4f08bce78cf0763583cd963f0eef7d083375bbc021c8d0fa85cc",
+      "title:0179a23d95cab1d66b84dfcda3854f7191e31b6e81f0584decd71c2b7de5a46e"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -1095,7 +1101,11 @@
       "url:4ed2100f079a72bd900d6d330b7d1c8e28f4a5691a46aeedc9de119200376079",
       "title:b590c3864be6b37d1b5b326204408f91157cb91a90bdff17955e67cbe9d6e917",
       "url:dca1da2f3c89247e1ebf8f8e04a6c76d6fb051bd58351cae377b2b9d7b714e22",
-      "title:2613194a73771a5e6024578b2f2676269d1db179aedd898bf5971fc7c232eeb9"
+      "title:2613194a73771a5e6024578b2f2676269d1db179aedd898bf5971fc7c232eeb9",
+      "url:47c38dd8c95e5bd681e789a8a6b3608cb766c4d669525e04b614ce083af61a44",
+      "title:8b9053458181d7a0068879e05768c82a300ad9208888a0ed03c3ae8d8e2df1bd",
+      "url:2272bc87bd6c4f08bce78cf0763583cd963f0eef7d083375bbc021c8d0fa85cc",
+      "title:0179a23d95cab1d66b84dfcda3854f7191e31b6e81f0584decd71c2b7de5a46e"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -1128,8 +1138,8 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": false,
-      "error": "www.one.co.il: valid RSS but returned no entries",
+      "ok": true,
+      "error": null,
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
       "source_type": "rss",
@@ -1157,7 +1167,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 43,
+  "processed_since_retry": 45,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

@@ -2,39 +2,62 @@ name: Update Yemot from Sports RSS
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch: {}
+
+concurrency:
+  group: sport-news-yemot-upload-master
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: write
-
     steps:
-      - name: Checkout
+      - name: Checkout current state
         uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
+      - name: Ensure FFmpeg is installed
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -1
+
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run updater
+      - name: Run one bounded update
         env:
           YEMOT_TOKEN: ${{ secrets.YEMOT_TOKEN }}
-        run: python main.py
+          PYTHONUNBUFFERED: '1'
+        run: python -u main.py --once
 
-      - name: Commit & push state.json
+      - name: Persist queue and nightly retention checkpoint
+        if: always() && !cancelled()
         run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
           if [ -f state.json ]; then
-            git config user.name 'github-actions[bot]'
-            git config user.email 'github-actions[bot]@users.noreply.github.com'
+            python -m json.tool state.json >/dev/null
             git add state.json
-            git commit -m 'Update state [skip ci]' || exit 0
-            git pull --rebase || true
-            git push
           fi
+          if [ -f last_sport_maintenance.json ]; then
+            python -m json.tool last_sport_maintenance.json >/dev/null
+            git add last_sport_maintenance.json
+          fi
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Update sports state [skip ci]'
+          git pull --rebase origin master
+          git push origin HEAD:master

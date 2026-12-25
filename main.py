@@ -107,7 +107,7 @@ RETRY_MAX_SECONDS = 600
 RETRY_FAIRNESS_AFTER = 3  # אחרי 3 כתבות רגילות, נותנים הזדמנות לכתבה שנכשלה
 MAX_SEEN_PER_FEED = 500
 MAX_ARTICLE_KEYS_PER_FEED = MAX_SEEN_PER_FEED * 2
-MAX_FILES_PER_FOLDER = 800
+MAX_FILES_PER_FOLDER = 150
 FEED_TIMEOUT = (6, 12)
 FEED_ERROR_LOG_INTERVAL = 600
 
@@ -802,7 +802,7 @@ def _yemot_audio_identity(file):
     return {"uniqueId": unique_id, "mtime": modified_at, "size": size}
 
 
-SPORT_KEEP_RECENT = 150
+SPORT_KEEP_RECENT = MAX_FILES_PER_FOLDER
 SPORT_RENUMBER_THRESHOLD = 700
 SPORT_ROLLOVER_THRESHOLD = 950
 SPORT_FOLDERS = {("3", "2", str(i)) for i in range(1, 6)}
@@ -822,7 +822,7 @@ def _sport_directory(folder, token):
     resp = requests.post(YEMOT_LIST_URL, data={"path": folder}, headers=_yemot_headers(token), timeout=(8, 60))
     resp.raise_for_status()
     d=resp.json()
-    if d.get("responseStatus")!="OK" or not isinstance(d.get("files"),list):
+    if d.get("responseStatus")!="OK" or _yemot_path_parts(d.get("thisPath")) != _yemot_path_parts(folder) or not isinstance(d.get("files"),list):
         raise RuntimeError(f"Directory listing not confirmed: {str(d.get('responseStatus','unknown'))[:24]} / code {d.get('messageCode','unknown')}")
     return {f["name"]:f for f in d["files"] if isinstance(f,dict)
             and isinstance(f.get("name"),str) and f.get("exists",True)}
@@ -858,7 +858,7 @@ def _sport_file_action(token,action,paths,target=None):
 
 
 def _sport_retention(folder, token, *, nightly=False):
-    """Same retention policy as Telegram: daily 150 newest and safe renumbering.
+    """Keep at most 150 newest numbered article recordings after uploads, plus a daily safeguard.
     At slot 950 the same rollover executes immediately. Only numeric WAVs are eligible.
     """
     folder=_sport_folder(folder)
@@ -870,7 +870,7 @@ def _sport_retention(folder, token, *, nightly=False):
     if nightly:
         if len(numbered)<=SPORT_KEEP_RECENT and high<SPORT_RENUMBER_THRESHOLD:
             return True
-    elif high<SPORT_ROLLOVER_THRESHOLD-1:
+    elif len(numbered)<=SPORT_KEEP_RECENT and high<SPORT_ROLLOVER_THRESHOLD-1:
         return True
     keep=numbered[-SPORT_KEEP_RECENT:]
     keep_names={name for _,name in keep}
@@ -904,7 +904,7 @@ def _sport_retention(folder, token, *, nightly=False):
     if any(_yemot_audio_identity(files[n])!=_yemot_audio_identity(current[n]) for n in keep_names):
         logger.warning("Sports retention: a kept recording changed in %s; skipped moves.",folder)
         return False
-    should_renumber=high>=SPORT_RENUMBER_THRESHOLD or not nightly
+    should_renumber=high>=SPORT_RENUMBER_THRESHOLD
     if should_renumber:
         occupied=set(current)
         for slot,(_,name) in enumerate(keep):
@@ -944,7 +944,7 @@ def _sport_retention(folder, token, *, nightly=False):
 
 
 def cleanup_yemot_folder(yemot_path, upload_response, token):
-    """After a confirmed upload, check the slot limit. Never touch other folders."""
+    """After a confirmed upload, enforce the 150-file cap and slot limit. Never touch other folders."""
     try:
         _sport_retention(yemot_path,token,nightly=False)
     except Exception as e:
@@ -2364,6 +2364,7 @@ if __name__ == "__main__":
         run_web_service()
     else:
         asyncio.run(main_loop())
+
 
 
 

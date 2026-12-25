@@ -82,7 +82,9 @@
       "db7131bb99186246b3dd3bbc763b2f3f51b5a5d0d12fbfb22bf705657810ad95",
       "69948b06e17ee14455a5184f3b4d4a00774773f9e00ff7eb39d8807cae7ab357",
       "d871e79f9b4e3e67db568a36e9f0f6578ab88d3079a2635e7db731f0e858853b",
-      "e64ada39e669226b23e943faf0a57dc45be9aabde9e55fbaf45362b0da235f85"
+      "e64ada39e669226b23e943faf0a57dc45be9aabde9e55fbaf45362b0da235f85",
+      "5c3faf6b9d6e39685181fc2434a2e1115a6a6a5df9e3690f3c0a6a166d5e413c",
+      "8c5ba1118fd7a2ebdfe1db10c818e54cff866d80f8d538cc17d305b840d90bb4"
     ],
     "one": [
       "541667",
@@ -773,7 +775,11 @@
       "url:d871e79f9b4e3e67db568a36e9f0f6578ab88d3079a2635e7db731f0e858853b",
       "title:ec6f70d37f58ed90ee9832a6ad5034bf9e80795ac16f3a2426e1ffb299d79fab",
       "url:e64ada39e669226b23e943faf0a57dc45be9aabde9e55fbaf45362b0da235f85",
-      "title:c4682db3a48d1ca33adb55c6074cca07bc5f63184bfc5f069c26e1883cc0c209"
+      "title:c4682db3a48d1ca33adb55c6074cca07bc5f63184bfc5f069c26e1883cc0c209",
+      "url:5c3faf6b9d6e39685181fc2434a2e1115a6a6a5df9e3690f3c0a6a166d5e413c",
+      "title:17db56385bc3e498f89afc7094dc53423a0541dbf03341821cdbc7d6a4810800",
+      "url:8c5ba1118fd7a2ebdfe1db10c818e54cff866d80f8d538cc17d305b840d90bb4",
+      "title:76b4146c07efb1b03fd9eeb8b9d4ce26a05cf76147e4efe503b0740ffac9ddfa"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -1060,7 +1066,11 @@
       "url:d871e79f9b4e3e67db568a36e9f0f6578ab88d3079a2635e7db731f0e858853b",
       "title:ec6f70d37f58ed90ee9832a6ad5034bf9e80795ac16f3a2426e1ffb299d79fab",
       "url:e64ada39e669226b23e943faf0a57dc45be9aabde9e55fbaf45362b0da235f85",
-      "title:c4682db3a48d1ca33adb55c6074cca07bc5f63184bfc5f069c26e1883cc0c209"
+      "title:c4682db3a48d1ca33adb55c6074cca07bc5f63184bfc5f069c26e1883cc0c209",
+      "url:5c3faf6b9d6e39685181fc2434a2e1115a6a6a5df9e3690f3c0a6a166d5e413c",
+      "title:17db56385bc3e498f89afc7094dc53423a0541dbf03341821cdbc7d6a4810800",
+      "url:8c5ba1118fd7a2ebdfe1db10c818e54cff866d80f8d538cc17d305b840d90bb4",
+      "title:76b4146c07efb1b03fd9eeb8b9d4ce26a05cf76147e4efe503b0740ffac9ddfa"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -1118,11 +1128,12 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": true,
-      "error": null,
+      "ok": false,
+      "error": "www.one.co.il: valid RSS but returned no entries",
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
-      "source_type": "rss"
+      "source_type": "rss",
+      "last_error_log_at": 1798198278
     },
     "sport": {
       "ok": true,
@@ -1146,7 +1157,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 41,
+  "processed_since_retry": 43,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

@@ -96,8 +96,10 @@ YEMOT_API_URL = "https://www.call2all.co.il/ym/api/UploadFile"
 YEMOT_LIST_URL = "https://www.call2all.co.il/ym/api/GetIVR2Dir"
 YEMOT_FILE_ACTION_URL = "https://www.call2all.co.il/ym/api/FileAction"
 
-MAX_QUEUE_SIZE = 12
-QUEUE_KEEP_AFTER_TRIM = 2
+MAX_QUEUE_SIZE = 15
+QUEUE_KEEP_AFTER_TRIM = 3
+SCHEDULED_WORK_SECONDS = 30 * 60  # reserve time within the 35-minute job for saving state
+SCHEDULED_PENDING_LIMIT = MAX_QUEUE_SIZE * 10
 SCAN_INTERVAL_SECONDS = 30
 RETRY_INITIAL_SECONDS = 30
 RETRY_MAX_SECONDS = 600
@@ -1657,7 +1659,31 @@ def trim_waiting_queue(queue):
     return dropped
 
 
-def scan_and_enqueue(state, snapshots, feed_configs):
+def scheduled_priority(item):
+    # Latest publication first; for RSS without timestamps, latest feed index first.
+    epoch = item.get("published_epoch")
+    return (epoch is not None, epoch or 0, -item.get("index", 0))
+
+
+def trim_scheduled_pending(queue):
+    """Keep a bounded backlog; the 15-item run cap must not discard normal pending work."""
+    if len(queue) <= SCHEDULED_PENDING_LIMIT:
+        return 0
+    queue.sort(key=scheduled_priority, reverse=True)
+    dropped = len(queue) - SCHEDULED_PENDING_LIMIT
+    del queue[SCHEDULED_PENDING_LIMIT:]
+    logger.warning("Scheduled backlog safety trim: discarded %d oldest waiting articles.", dropped)
+    return dropped
+
+
+def scheduled_next_index(queue, per_feed):
+    """Prefer up to three per source, then use any spare capacity for busy sources."""
+    eligible = [i for i, item in enumerate(queue)
+                if per_feed.get(item.get("feed_cfg", {}).get("name"), 0) < QUEUE_KEEP_AFTER_TRIM]
+    return max(eligible or range(len(queue)), key=lambda i: scheduled_priority(queue[i]))
+
+
+def scan_and_enqueue(state, snapshots, feed_configs, once=False):
     """אתחול חד-פעמי + FIFO. זיהוי כפילויות לפי GUID, קישור וכותרת."""
     state.setdefault("seen_guids", {})
     state.setdefault("feed_article_keys", {})
@@ -1768,7 +1794,7 @@ def scan_and_enqueue(state, snapshots, feed_configs):
     candidates.sort(key=sort_candidate_key)
     queue = state.setdefault("queue", [])
     queue.extend(candidates)
-    dropped_count = trim_waiting_queue(queue)
+    dropped_count = trim_waiting_queue(queue) if not once else trim_scheduled_pending(queue)
 
     return {
         "added": len(candidates),
@@ -1938,7 +1964,7 @@ async def scanner_loop(state, state_lock, feed_configs, once=False):
                     )
                 for snapshot in snapshots:
                     report_feed_health(state, snapshot)
-                result = scan_and_enqueue(state, snapshots, feed_configs)
+                result = scan_and_enqueue(state, snapshots, feed_configs, once=once)
                 result["manual_sync"] = manual_sync
                 save_json(STATE_FILE, state)
                 log_scan_summary(scan_number, snapshots, result, state, len(feed_configs))
@@ -1958,7 +1984,7 @@ async def scanner_loop(state, state_lock, feed_configs, once=False):
         await asyncio.sleep(delay)
 
 
-async def choose_next_work(state, state_lock):
+async def choose_next_work(state, state_lock, per_feed=None):
     """FIFO רגיל; ניסיונות חוזרים משתלבים בתור באופן הוגן ולא תוקעים כתבות חדשות."""
     async with state_lock:
         now = int(time.time())
@@ -1991,7 +2017,7 @@ async def choose_next_work(state, state_lock):
             is_retry = True
             item["is_retry"] = True
         elif queue:
-            item = queue.pop(0)
+            item = queue.pop(0 if per_feed is None else scheduled_next_index(queue, per_feed))
             item["is_retry"] = False
         elif due_index is not None:
             item = retry_queue.pop(due_index)
@@ -2014,17 +2040,19 @@ def _record_tts_pause(state, error, now):
     return delay
 
 
-async def worker_loop(state, state_lock, once=False):
+async def worker_loop(state, state_lock, once=False, deadline=None):
     """עובד יחיד: כתבה אחת בכל פעם; כישלון עובר לניסיון חוזר מתוזמן ולא תוקע את כל התור."""
-    deadline = time.monotonic() + 7*60 if once else float("inf")
+    if deadline is None:
+        deadline = time.monotonic() + SCHEDULED_WORK_SECONDS if once else float("inf")
     attempted = 0
+    per_feed = {} if once else None
     while True:
         try:
             if once and (attempted >= MAX_QUEUE_SIZE or time.monotonic() >= deadline):
                 logger.info("Batch budget reached; pending work saved for the next run.")
                 return
             await asyncio.to_thread(_sports_nightly_if_due)
-            item, waiting, is_retry = await choose_next_work(state, state_lock)
+            item, waiting, is_retry = await choose_next_work(state, state_lock, per_feed)
             if item is None:
                 if once:
                     return
@@ -2033,6 +2061,9 @@ async def worker_loop(state, state_lock, once=False):
             attempted += 1
 
             feed_cfg = item.get("feed_cfg", {})
+            if per_feed is not None:
+                name = feed_cfg.get("name")
+                per_feed[name] = per_feed.get(name, 0) + 1
             feed_name = feed_cfg.get("display_name", feed_cfg.get("name", "unknown"))
             guid = item.get("guid")
             title = item.get("entry", {}).get("title", "")[:100]
@@ -2064,7 +2095,8 @@ async def worker_loop(state, state_lock, once=False):
                 logger.info(f"⏭️ Duplicate prevented by manual-upload sync: [{feed_name}] | {title}")
             elif is_retry and process_result != "filtered":
                 logger.info(f"✅ Retry succeeded: [{feed_name}] | {title}")
-            await asyncio.sleep(1)
+            if not once:
+                await asyncio.sleep(1)
 
         except Exception as e:
             async with state_lock:
@@ -2107,7 +2139,8 @@ async def worker_loop(state, state_lock, once=False):
 
 
 async def main_loop(once=False):
-    logger.info("=== BOT STARTED: NO GOOGLE NEWS, FIFO QUEUE, MANUAL DEDUPE, 30-SECOND SCAN ===")
+    batch_deadline = time.monotonic() + SCHEDULED_WORK_SECONDS if once else None
+    logger.info("=== BOT STARTED: NO GOOGLE NEWS, MANUAL DEDUPE, %s ===", "SCHEDULED NEWEST-FIRST" if once else "FIFO QUEUE, 30-SECOND SCAN")
     logger.info(
         f"Settings: scan={SCAN_INTERVAL_SECONDS}s | trim waiting queue at {MAX_QUEUE_SIZE} to {QUEUE_KEEP_AFTER_TRIM} | "
         f"article retries=enabled | DRY_RUN={DRY_RUN}"
@@ -2186,7 +2219,10 @@ async def main_loop(once=False):
                 f"Startup manual sync: +{manual_sync['registered']} registered | "
                 f"{manual_sync['removed_pending']} pending duplicate(s) removed."
             )
-        trim_waiting_queue(state["queue"])
+        if once:
+            trim_scheduled_pending(state["queue"])
+        else:
+            trim_waiting_queue(state["queue"])
         save_json(STATE_FILE, state)
 
     logger.info(
@@ -2207,7 +2243,7 @@ async def main_loop(once=False):
                 raise RuntimeError(f"Yemot read-only credential check failed: {detail}") from None
             logger.info("Yemot read-only credential check passed.")
         await scanner_loop(state, state_lock, feeds, once=True)
-        await worker_loop(state, state_lock, once=True)
+        await worker_loop(state, state_lock, once=True, deadline=batch_deadline)
         logger.info("SCHEDULED BATCH COMPLETE | waiting=%d | retry pending=%d",len(state.get("queue",[])),len(state.get("retry_queue",[])))
     else:
         await asyncio.gather(
@@ -2278,5 +2314,6 @@ if __name__ == "__main__":
         run_web_service()
     else:
         asyncio.run(main_loop())
+
 
 

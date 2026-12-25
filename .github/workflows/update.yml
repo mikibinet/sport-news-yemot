@@ -2,8 +2,11 @@ name: Update Yemot from Sports RSS
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
-  workflow_dispatch: {}
+    - cron: '0,10,20,30,40,50 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 concurrency:
   group: sport-news-yemot-upload-master
@@ -13,30 +16,32 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    permissions:
-      contents: write
     steps:
       - name: Checkout current state
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: master
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-py311-sport-news-${{ hashFiles('requirements.txt') }}
+
       - name: Ensure FFmpeg is installed
         run: |
-          if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
           fi
-          ffmpeg -version | head -1
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -q -r requirements.txt
 
       - name: Run one bounded update
         env:
@@ -61,3 +66,4 @@ jobs:
           git commit -m 'Update sports state [skip ci]'
           git pull --rebase origin master
           git push origin HEAD:master
+

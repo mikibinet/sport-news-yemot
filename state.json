@@ -13,5 +13,27 @@
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da"
     ]
-  }
+  },
+  "manual_article_keys": {},
+  "uploaded_article_keys": {
+    "sport": [
+      "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796"
+    ],
+    "walla_sport": [
+      "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796"
+    ],
+    "sport5": [
+      "title:f1f8ae72266d1f4f663980d3d8840f3f8dbff2424938500cc855af3223c33d93"
+    ],
+    "one": [
+      "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da"
+    ]
+  },
+  "bootstrap_revision": "ae1c5ac67c7b28b1c42710084eb36b01ef0fd5000690c5287a0028df030e4313",
+  "bootstrapped_feeds": [],
+  "bootstrap_complete": false,
+  "queue": [],
+  "retry_queue": [],
+  "feed_health": {},
+  "processed_since_retry": 0
 }

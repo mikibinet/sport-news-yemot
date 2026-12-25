@@ -98,7 +98,8 @@ YEMOT_FILE_ACTION_URL = "https://www.call2all.co.il/ym/api/FileAction"
 
 MAX_QUEUE_SIZE = 15
 QUEUE_KEEP_AFTER_TRIM = 3
-SCHEDULED_WORK_SECONDS = 30 * 60  # reserve time within the 35-minute job for saving state
+SCHEDULED_WORK_SECONDS = 30 * 60  # preserve state within the job timeout
+ARTICLE_LOOKBACK_SECONDS = 35 * 60  # recover unuploaded articles from the last 35 minutes
 SCHEDULED_PENDING_LIMIT = MAX_QUEUE_SIZE * 10
 SCAN_INTERVAL_SECONDS = 30
 RETRY_INITIAL_SECONDS = 30
@@ -1683,6 +1684,26 @@ def scheduled_next_index(queue, per_feed):
     return max(eligible or range(len(queue)), key=lambda i: scheduled_priority(queue[i]))
 
 
+def recent_unuploaded_entry(item, now):
+    """A known publication time must fall within the 35-minute recovery window."""
+    published = item.get("published_epoch")
+    return published is not None and now - ARTICLE_LOOKBACK_SECONDS <= published <= now + 120
+
+
+def scheduled_terminal_seen(state, name, title, link):
+    return bool(set(article_identity_keys(title, link)).intersection(
+        state.get("scheduled_terminal_keys", {}).get(name, [])))
+
+
+def remember_scheduled_terminal(state, name, title, link):
+    keys = state.setdefault("scheduled_terminal_keys", {}).setdefault(name, [])
+    for key in article_identity_keys(title, link):
+        if key not in keys:
+            keys.append(key)
+    if len(keys) > MAX_ARTICLE_KEYS_PER_FEED:
+        del keys[:-MAX_ARTICLE_KEYS_PER_FEED]
+
+
 def scan_and_enqueue(state, snapshots, feed_configs, once=False):
     """אתחול חד-פעמי + FIFO. זיהוי כפילויות לפי GUID, קישור וכותרת."""
     state.setdefault("seen_guids", {})
@@ -1698,6 +1719,7 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
     snapshot_by_name = {snapshot["name"]: snapshot for snapshot in snapshots}
     new_counts = {}
     duplicate_counts = {"feed_identity": 0, "manual": 0}
+    now = int(time.time())
 
     for feed_order, feed_cfg in enumerate(feed_configs):
         name = feed_cfg["name"]
@@ -1735,6 +1757,7 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
             newest = next((item for item in ordered if
                 not uploaded_article_was_seen(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
                 and not manual_article_was_uploaded(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
+                and not scheduled_terminal_seen(state, name, item["entry"].get("title", ""), item["entry"].get("link", ""))
                 and not pending_keys.intersection(article_identity_keys(item["entry"].get("title", ""), item["entry"].get("link", "")))
             ), None)
             for item in entries:
@@ -1754,16 +1777,37 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
 
         seen_before = set(state["seen_guids"].get(name, []))
         seen_this_scan = set()
+        pending_keys = set()
+        pending_guids = set()
+        if once:
+            pending = [*state.get("queue", []), *state.get("retry_queue", [])]
+            if state.get("in_flight"):
+                pending.append(state["in_flight"])
+            for queued in pending:
+                if queued.get("feed_cfg", {}).get("name") == name:
+                    ent = queued.get("entry", {})
+                    pending_keys.update(article_identity_keys(ent.get("title", ""), ent.get("link", "")))
+                    pending_guids.add(queued.get("guid"))
         new_for_feed = 0
         for item in entries:
             guid = item["guid"]
             title = item["entry"].get("title", "")
             link = item["entry"].get("link", "")
-            if guid in seen_before or guid in seen_this_scan:
+            if guid in seen_this_scan:
+                continue
+            recovery = once and recent_unuploaded_entry(item, now)
+            if once and item.get("published_epoch") is not None and not recovery:
+                continue
+            if once and (guid in pending_guids or pending_keys.intersection(article_identity_keys(title, link))
+                          or uploaded_article_was_seen(state, name, title, link)
+                          or scheduled_terminal_seen(state, name, title, link)):
+                continue
+            if not recovery and guid in seen_before:
                 continue
 
-            # GUIDs עשויים להשתנות בין גרסאות RSS; קישור/כותרת נותנים זיהוי יציב יותר.
-            if feed_article_was_seen(state, name, title, link):
+            # Recent dated items may have been seen but not uploaded (bootstrap or missed run).
+            # Undated items still require a genuinely new identity.
+            if not recovery and feed_article_was_seen(state, name, title, link):
                 remember_guid(state, name, guid)
                 duplicate_counts["feed_identity"] += 1
                 continue
@@ -1781,6 +1825,9 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
                 "index": item.get("index", 0),
             })
             seen_this_scan.add(guid)
+            if once:
+                pending_keys.update(article_identity_keys(title, link))
+                pending_guids.add(guid)
             remember_guid(state, name, guid)
             remember_feed_article(state, name, title, link)
             new_for_feed += 1
@@ -2082,6 +2129,9 @@ async def worker_loop(state, state_lock, once=False, deadline=None):
                 if process_result == "uploaded":
                     ent=item.get("entry", {})
                     remember_uploaded_article(state,feed_cfg.get("name","unknown"),ent.get("title",""),ent.get("link",""))
+                if once and process_result in ("filtered", "manual_duplicate"):
+                    ent = item.get("entry", {})
+                    remember_scheduled_terminal(state, feed_cfg.get("name", "unknown"), ent.get("title", ""), ent.get("link", ""))
                 if process_result in ("uploaded", "dry_run"):
                     state.pop("tts_rate_limit_count", None)
                     state.pop("tts_resume_epoch", None)
@@ -2314,6 +2364,7 @@ if __name__ == "__main__":
         run_web_service()
     else:
         asyncio.run(main_loop())
+
 
 
 

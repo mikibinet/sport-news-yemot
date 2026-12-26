@@ -2358,7 +2358,9 @@
       "url:78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b",
       "title:12fbf95683e4a08bc0a7be28609677ff2aa2d01724f16b1ed4ccb563edebf91d",
       "url:244bf7b2be3cc21767785ff1b90eaf1bea761051b61bb0b69945bd23701aac8c",
-      "title:fbe15c59edea8fea8760533bbaa8b5bebea19465390e6311480bdd8daa87c5ee"
+      "title:fbe15c59edea8fea8760533bbaa8b5bebea19465390e6311480bdd8daa87c5ee",
+      "url:e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
+      "title:e50b5a0728109ee7b178f20b7b3d408e7f3fced35aebaebc2bfc0a7514cf5539"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -2600,28 +2602,7 @@
   ],
   "bootstrap_complete": true,
   "queue": [],
-  "retry_queue": [
-    {
-      "feed_cfg": {
-        "name": "sport5",
-        "display_name": "ספורט 5",
-        "yemot_path": "ivr2:3/2/1/"
-      },
-      "entry": {
-        "id": "e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
-        "link": "https://sport5.co.il/articles.aspx?FolderID=413&docID=50633",
-        "title": "תנאי השימוש ומדיניות פרטיות אתר ספורט 5"
-      },
-      "guid": "e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
-      "published_epoch": null,
-      "attempts": 1,
-      "feed_order": 0,
-      "index": 59,
-      "is_retry": false,
-      "retry_after_epoch": 1798300882,
-      "last_error": "RuntimeError"
-    }
-  ],
+  "retry_queue": [],
   "feed_health": {
     "sport5": {
       "ok": true,
@@ -2660,7 +2641,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 337,
+  "processed_since_retry": 0,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

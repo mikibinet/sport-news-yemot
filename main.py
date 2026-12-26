@@ -183,7 +183,29 @@ class FilteredArticle(Exception):
     """Known non-editorial or live item, so the worker should not retry it."""
 
 
+NON_EDITORIAL_TITLE = re.compile(
+    r"^(?:תנאי\s+ה?שימוש(?:\s+ו?מדיניות\s+ה?פרטיות)?|מדיניות\s+ה?פרטיות|"
+    r"תקנון(?:\s+האתר)?|הצהרת\s+נגישות|צור\s+קשר|אודות(?:ינו)?|"
+    r"terms(?:\s+of\s+(?:use|service))?|privacy\s+policy|accessibility\s+statement|contact\s+us|about\s+us)"
+    r"(?:\s+(?:של\s+)?(?:אתר(?:\s+ה)?|ערוץ\s+הספורט|ספורט\s*5|"
+    r"וואלה(?:\s+ספורט)?|וואן|ynet(?:\s+sport)?|sport\s*5))*$",
+    re.IGNORECASE,
+)
+NON_EDITORIAL_PATH = re.compile(
+    r"(?:^|/)(?:terms(?:-of-(?:use|service))?|privacy(?:-policy)?|accessibility|"
+    r"contact(?:-us)?|about(?:-us)?)(?:/|\.aspx|\.html?$|$)", re.IGNORECASE
+)
+
+def _non_editorial_title(value):
+    # Only match a standalone page heading, never a news story that mentions privacy/terms.
+    value = " ".join(html.unescape(str(value or "")).split()).strip()
+    value = re.split(r"\s+[|–—]\s+", value, maxsplit=1)[0].rstrip(" :.-–—")
+    return bool(NON_EDITORIAL_TITLE.fullmatch(value))
+
+
 def _story_filter(title="", summary="", labels=(), link=""):
+    if _non_editorial_title(title) or NON_EDITORIAL_PATH.search(urlsplit(link).path):
+        return "non-editorial site information"
     if SPONSORED.search(" ".join((title, summary, *labels))):
         return "sponsored or promotional"
     if (LIVE.search(" ".join((title, *labels))) or SERIAL_PATH.search(urlsplit(link).path)
@@ -199,6 +221,10 @@ def _entry_filter(entry):
 
 
 def _article_filter(soup, url):
+    headings = [node.get_text(" ", strip=True) for node in soup.select("title, h1")[:5]]
+    headings.extend(node.get("content", "") for node in soup.select('meta[property="og:title"], meta[name="twitter:title"]'))
+    if any(_non_editorial_title(title) for title in headings):
+        return "non-editorial site information"
     meta = [node for node in soup.select("meta[content]")]
     labels = []
     for node in meta:
@@ -224,6 +250,8 @@ def _article_filter(soup, url):
             if any(isinstance(schema_type, str) and schema_type.endswith("Article") for schema_type in types):
                 labels.extend(str(item[key]) for key in ("articleSection", "headline", "description")
                               if item.get(key))
+                if _non_editorial_title(item.get("headline")):
+                    return "non-editorial site information"
                 if item.get("sponsor"):
                     return "sponsored or promotional"
     reason = _story_filter(labels=labels, link=url)

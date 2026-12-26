@@ -157,7 +157,9 @@
       "a205c8c3a74afe7a8021ab63a050a0edbd5be4cd684695aa7566af3fffb93f29",
       "0450ef564da9cbae1ad9888197fbc76f9462e3fc7dd94f9a17768a0f0bd91150",
       "6348ac2601f6076d1ed4960e5f1a5b4b1d753e7e0f4489c7e41a8b2f9e86b15d",
-      "78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b"
+      "78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b",
+      "244bf7b2be3cc21767785ff1b90eaf1bea761051b61bb0b69945bd23701aac8c",
+      "e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8"
     ],
     "one": [
       "541667",
@@ -312,7 +314,8 @@
       "542807",
       "542777",
       "542809",
-      "542805"
+      "542805",
+      "542810"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -1479,7 +1482,11 @@
       "url:6348ac2601f6076d1ed4960e5f1a5b4b1d753e7e0f4489c7e41a8b2f9e86b15d",
       "title:ed43cb22e2af765e694877dcd10babe6bd5882b3b3a5bec9316ebfb3757caf8e",
       "url:78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b",
-      "title:12fbf95683e4a08bc0a7be28609677ff2aa2d01724f16b1ed4ccb563edebf91d"
+      "title:12fbf95683e4a08bc0a7be28609677ff2aa2d01724f16b1ed4ccb563edebf91d",
+      "url:244bf7b2be3cc21767785ff1b90eaf1bea761051b61bb0b69945bd23701aac8c",
+      "title:fbe15c59edea8fea8760533bbaa8b5bebea19465390e6311480bdd8daa87c5ee",
+      "url:e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
+      "title:e50b5a0728109ee7b178f20b7b3d408e7f3fced35aebaebc2bfc0a7514cf5539"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -1790,7 +1797,9 @@
       "url:706f4af9d01138fb5aa537bad5b55bc7c889eef905b41041e82672a285e4863f",
       "title:4e3a5885bf3f43767f099eda995a014182db280a4a3bcefd529eff06dd4e1540",
       "url:75363af8fd909b96987ffda583a48de6e2922beb0c43552f4bd74994a415dc3b",
-      "title:771ce6882ca38a46b8c6e583d1f07fe0394efbe8259058b1a68b6884099ce68c"
+      "title:771ce6882ca38a46b8c6e583d1f07fe0394efbe8259058b1a68b6884099ce68c",
+      "url:c3b33e6b2b87f96725aab1cd12b89cd44177af4056188e55b18841802ddba695",
+      "title:4c10048a8972c40767ae8743cb83f2805d512b210ce07d3674196ec4191fccf7"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -2347,7 +2356,9 @@
       "url:6348ac2601f6076d1ed4960e5f1a5b4b1d753e7e0f4489c7e41a8b2f9e86b15d",
       "title:ed43cb22e2af765e694877dcd10babe6bd5882b3b3a5bec9316ebfb3757caf8e",
       "url:78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b",
-      "title:12fbf95683e4a08bc0a7be28609677ff2aa2d01724f16b1ed4ccb563edebf91d"
+      "title:12fbf95683e4a08bc0a7be28609677ff2aa2d01724f16b1ed4ccb563edebf91d",
+      "url:244bf7b2be3cc21767785ff1b90eaf1bea761051b61bb0b69945bd23701aac8c",
+      "title:fbe15c59edea8fea8760533bbaa8b5bebea19465390e6311480bdd8daa87c5ee"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -2518,7 +2529,9 @@
       "url:706f4af9d01138fb5aa537bad5b55bc7c889eef905b41041e82672a285e4863f",
       "title:4e3a5885bf3f43767f099eda995a014182db280a4a3bcefd529eff06dd4e1540",
       "url:75363af8fd909b96987ffda583a48de6e2922beb0c43552f4bd74994a415dc3b",
-      "title:771ce6882ca38a46b8c6e583d1f07fe0394efbe8259058b1a68b6884099ce68c"
+      "title:771ce6882ca38a46b8c6e583d1f07fe0394efbe8259058b1a68b6884099ce68c",
+      "url:c3b33e6b2b87f96725aab1cd12b89cd44177af4056188e55b18841802ddba695",
+      "title:4c10048a8972c40767ae8743cb83f2805d512b210ce07d3674196ec4191fccf7"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -2587,7 +2600,28 @@
   ],
   "bootstrap_complete": true,
   "queue": [],
-  "retry_queue": [],
+  "retry_queue": [
+    {
+      "feed_cfg": {
+        "name": "sport5",
+        "display_name": "ספורט 5",
+        "yemot_path": "ivr2:3/2/1/"
+      },
+      "entry": {
+        "id": "e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
+        "link": "https://sport5.co.il/articles.aspx?FolderID=413&docID=50633",
+        "title": "תנאי השימוש ומדיניות פרטיות אתר ספורט 5"
+      },
+      "guid": "e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
+      "published_epoch": null,
+      "attempts": 1,
+      "feed_order": 0,
+      "index": 59,
+      "is_retry": false,
+      "retry_after_epoch": 1798300882,
+      "last_error": "RuntimeError"
+    }
+  ],
   "feed_health": {
     "sport5": {
       "ok": true,
@@ -2626,7 +2660,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 335,
+  "processed_since_retry": 337,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

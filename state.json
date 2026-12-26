@@ -402,7 +402,8 @@
       "ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
       "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
       "c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
-      "4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee"
+      "4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
+      "f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6"
     ],
     "walla_sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -524,7 +525,8 @@
       "ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
       "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
       "c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
-      "4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee"
+      "4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
+      "f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6"
     ],
     "ynet_sport": [
       "https://www.ynet.co.il/sport/worldsoccer/article/rksbq11o11xe",
@@ -834,7 +836,9 @@
       "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
       "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e",
       "url:4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
-      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555"
+      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555",
+      "url:f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6",
+      "title:a1584d5aec4da447614074c85778068103f69d1cabb58c759240da673bb129e6"
     ],
     "walla_sport": [
       "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796",
@@ -1082,7 +1086,9 @@
       "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
       "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e",
       "url:4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
-      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555"
+      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555",
+      "url:f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6",
+      "title:a1584d5aec4da447614074c85778068103f69d1cabb58c759240da673bb129e6"
     ],
     "sport5": [
       "title:f1f8ae72266d1f4f663980d3d8840f3f8dbff2424938500cc855af3223c33d93",
@@ -1897,7 +1903,9 @@
       "url:c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
       "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447",
       "url:4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
-      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555"
+      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555",
+      "url:f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6",
+      "title:a1584d5aec4da447614074c85778068103f69d1cabb58c759240da673bb129e6"
     ],
     "walla_sport": [
       "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796",
@@ -2018,7 +2026,9 @@
       "url:c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
       "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447",
       "url:4efe0a01cd8cf3cc232a87baa81753fcfc48d0d45d7c969163d9a4c976bfc9ee",
-      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555"
+      "title:8d7c6a3cd90d1213036cae0f1abecca3b1c2287f7f37b33eab74b1d3dbcfe555",
+      "url:f5d47675a6b38f83a4d7c4d7fd1a16db3a00abf57c54bf2c2fb8af178b7896e6",
+      "title:a1584d5aec4da447614074c85778068103f69d1cabb58c759240da673bb129e6"
     ],
     "sport5": [
       "title:f1f8ae72266d1f4f663980d3d8840f3f8dbff2424938500cc855af3223c33d93",
@@ -2396,7 +2406,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 287,
+  "processed_since_retry": 289,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

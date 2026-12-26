@@ -257,7 +257,8 @@
       "542781",
       "542785",
       "542767",
-      "542787"
+      "542787",
+      "542788"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -1494,7 +1495,9 @@
       "url:d25f0b698d9db84efcb72367a9cc6cd499e753eec34390e59a9ea139863afbd4",
       "title:369a8f57bd3e46b2340a5edceea93366bf495e0fefe184cfdae1f80383828993",
       "url:d865f6b6a502b4a6de864c1ae6dda4fb1b45d36d3fb62ed5eca9909e7ca67ade",
-      "title:24654fb5e0a194853b18cc6fb4027a422d81c31ea85bca15e91ca98530d6a8ca"
+      "title:24654fb5e0a194853b18cc6fb4027a422d81c31ea85bca15e91ca98530d6a8ca",
+      "url:1c361565c19609fcc5d1ed2068624e49918b256cee6ac16e9a3c4cfb1f0e8746",
+      "title:6e07769327beb76873025690c423d59a9ed0bbdad1d84a36d73457251503a16f"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -2038,7 +2041,9 @@
       "url:d25f0b698d9db84efcb72367a9cc6cd499e753eec34390e59a9ea139863afbd4",
       "title:369a8f57bd3e46b2340a5edceea93366bf495e0fefe184cfdae1f80383828993",
       "url:d865f6b6a502b4a6de864c1ae6dda4fb1b45d36d3fb62ed5eca9909e7ca67ade",
-      "title:24654fb5e0a194853b18cc6fb4027a422d81c31ea85bca15e91ca98530d6a8ca"
+      "title:24654fb5e0a194853b18cc6fb4027a422d81c31ea85bca15e91ca98530d6a8ca",
+      "url:1c361565c19609fcc5d1ed2068624e49918b256cee6ac16e9a3c4cfb1f0e8746",
+      "title:6e07769327beb76873025690c423d59a9ed0bbdad1d84a36d73457251503a16f"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -2136,7 +2141,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 233,
+  "processed_since_retry": 234,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

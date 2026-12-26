@@ -399,7 +399,8 @@
       "eba7cd5d90a2564c9d11d3e45d221a9dd00067cd00c261be2a074f09e6d0c782",
       "b21b54a8fbb69206a883bfa4ce234c38a5dbfa5bff91f9105ca17ef3a0aa311f",
       "ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
-      "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5"
+      "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
+      "c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9"
     ],
     "walla_sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -519,7 +520,8 @@
       "eba7cd5d90a2564c9d11d3e45d221a9dd00067cd00c261be2a074f09e6d0c782",
       "b21b54a8fbb69206a883bfa4ce234c38a5dbfa5bff91f9105ca17ef3a0aa311f",
       "ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
-      "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5"
+      "c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
+      "c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9"
     ],
     "ynet_sport": [
       "https://www.ynet.co.il/sport/worldsoccer/article/rksbq11o11xe",
@@ -825,7 +827,9 @@
       "url:ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
       "title:313c20f6b3232b759af8591f971901818f1c4281a15584e2cca97acb032551c8",
       "url:c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
-      "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447"
+      "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447",
+      "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
+      "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e"
     ],
     "walla_sport": [
       "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796",
@@ -1069,7 +1073,9 @@
       "url:ae6668884f955e2cca13eaba854226dad0e14297e482c0c230b107cd859594b4",
       "title:313c20f6b3232b759af8591f971901818f1c4281a15584e2cca97acb032551c8",
       "url:c48fbaed89c6c4f343c1079aeeac8dc41911c9b649cb09d831c784571ded96b5",
-      "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447"
+      "title:97b6bdd6ac71544fdc6abcdeae9d3c2924f952b39a4731f96a790806e21e9447",
+      "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
+      "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e"
     ],
     "sport5": [
       "title:f1f8ae72266d1f4f663980d3d8840f3f8dbff2424938500cc855af3223c33d93",
@@ -2375,20 +2381,24 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 282,
+  "processed_since_retry": 284,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
       "url:670118ea311b8fd0d3cbc3f4637f3b6663fdb75344c81f78fd3c0e9b0dae5805",
       "title:5971fa95c176f7b6ea4a00c1540b2d35d02fd358b3fb629c328edd13fc3126ef",
       "url:8a857dd4e5d7c61280e873e584d3cbfe2ac0248fa4171c46e0f9a1ac3dd67860",
-      "title:6a880a5537d5dc6276bf4f00a51ad1f60515bafd1fbcca67f32c8fe665b641d6"
+      "title:6a880a5537d5dc6276bf4f00a51ad1f60515bafd1fbcca67f32c8fe665b641d6",
+      "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
+      "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e"
     ],
     "walla_sport": [
       "url:670118ea311b8fd0d3cbc3f4637f3b6663fdb75344c81f78fd3c0e9b0dae5805",
       "title:5971fa95c176f7b6ea4a00c1540b2d35d02fd358b3fb629c328edd13fc3126ef",
       "url:8a857dd4e5d7c61280e873e584d3cbfe2ac0248fa4171c46e0f9a1ac3dd67860",
-      "title:6a880a5537d5dc6276bf4f00a51ad1f60515bafd1fbcca67f32c8fe665b641d6"
+      "title:6a880a5537d5dc6276bf4f00a51ad1f60515bafd1fbcca67f32c8fe665b641d6",
+      "url:c5da257d070ced2fe2fce12eacff65b3fa8307fa8b907da0f1a74e102b77fce9",
+      "title:0a5352b94ea075b95456dd0ed7a7cbc2c89fa9bdb62ac003d8e18937ecdf6b2e"
     ],
     "sport5": [
       "url:542b22d601ab48be85575a0b6c36c213e7e190bd2a0981d6620d66549003e4fc",

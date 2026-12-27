@@ -482,7 +482,10 @@
       "542909",
       "542911",
       "542913",
-      "542915"
+      "542915",
+      "542919",
+      "542918",
+      "542914"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -2731,7 +2734,13 @@
       "url:088bd94bf9246863698ef22d68b61548d81a9da04ec9d6734f2f431f84dec1d2",
       "title:9b70766bce8c04e5a4cbc9665304826363f518355a831716ac056f707a55726d",
       "url:93a7e05c5e8ba0b2489873149e07b04778b28435b78a6e2b23a0e01a31bfbf09",
-      "title:a5fffbea146ff4c8d2c8474f939f19484c983f63cd98e98eb1f8f7c446e35750"
+      "title:a5fffbea146ff4c8d2c8474f939f19484c983f63cd98e98eb1f8f7c446e35750",
+      "url:f8f12e491fca31ddef80c6f2460adddf0077caa182dd69d5427cae96b6d81364",
+      "title:4ef0e871c8a37d2d2a0d2e0e155f553ca6ca92124aa692d1bff1ed2c7ad5aa02",
+      "url:46f220d916581fcafe2a8338b88967aab56e3311cb399ff89211ec5370dd3ed1",
+      "title:d40f3dd872f6f8dd9f2742895398522e76c1279f0221e7c7f8cad9944dc4e308",
+      "url:2daa321f8229509840d98f8741103fba0f5fd480f3a05ac797b5ece3e0ca2458",
+      "title:cd25b6656ee9cd1f11589048e649b732a632fa1bf5d9e11ba1c8f2b86c5933f4"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -4053,7 +4062,13 @@
       "url:088bd94bf9246863698ef22d68b61548d81a9da04ec9d6734f2f431f84dec1d2",
       "title:9b70766bce8c04e5a4cbc9665304826363f518355a831716ac056f707a55726d",
       "url:93a7e05c5e8ba0b2489873149e07b04778b28435b78a6e2b23a0e01a31bfbf09",
-      "title:a5fffbea146ff4c8d2c8474f939f19484c983f63cd98e98eb1f8f7c446e35750"
+      "title:a5fffbea146ff4c8d2c8474f939f19484c983f63cd98e98eb1f8f7c446e35750",
+      "url:f8f12e491fca31ddef80c6f2460adddf0077caa182dd69d5427cae96b6d81364",
+      "title:4ef0e871c8a37d2d2a0d2e0e155f553ca6ca92124aa692d1bff1ed2c7ad5aa02",
+      "url:46f220d916581fcafe2a8338b88967aab56e3311cb399ff89211ec5370dd3ed1",
+      "title:d40f3dd872f6f8dd9f2742895398522e76c1279f0221e7c7f8cad9944dc4e308",
+      "url:2daa321f8229509840d98f8741103fba0f5fd480f3a05ac797b5ece3e0ca2458",
+      "title:cd25b6656ee9cd1f11589048e649b732a632fa1bf5d9e11ba1c8f2b86c5933f4"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -4201,7 +4216,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 299,
+  "processed_since_retry": 302,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

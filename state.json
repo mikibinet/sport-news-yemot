@@ -3413,8 +3413,8 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": false,
-      "error": "www.one.co.il: valid RSS but returned no entries",
+      "ok": true,
+      "error": null,
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
       "source_type": "rss",

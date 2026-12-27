@@ -3413,12 +3413,12 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": true,
-      "error": null,
+      "ok": false,
+      "error": "www.one.co.il: valid RSS but returned no entries",
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
       "source_type": "rss",
-      "last_error_log_at": 1798273290
+      "last_error_log_at": 1798357880
     },
     "sport": {
       "ok": true,

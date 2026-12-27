@@ -978,7 +978,8 @@
       "https://www.ynet.co.il/sport/article/hjkz2tazmx",
       "https://www.ynet.co.il/sport/article/b1kzdsabql",
       "https://www.ynet.co.il/sport/israelibasketball/article/s1u00dsazmg",
-      "https://www.ynet.co.il/sport/article/rjqedccw7e"
+      "https://www.ynet.co.il/sport/article/rjqedccw7e",
+      "https://www.ynet.co.il/sport/israelisoccer/article/bkrzjocbql"
     ]
   },
   "feed_article_keys": {
@@ -3020,7 +3021,9 @@
       "url:70f27b6287c4157b52e9b112d0d07277be38bd3bcb125bd278d8be76506049ad",
       "title:343b17e75f07fdf4b5f4e70abeda420817a8b0aa5854d1038c04616624c5c4f3",
       "url:560eef3c5e8b4507fcba53c1f46396e13a4463844e6c4f5cbff26d05157c0a93",
-      "title:8130b1018d5205a0b94b88a452401440a348ff4e30fd9b2f7a6f8a94bba406c6"
+      "title:8130b1018d5205a0b94b88a452401440a348ff4e30fd9b2f7a6f8a94bba406c6",
+      "url:c450f9183623b45e061cd4b8e3277318c83e6df39016b5de981974f2b5592265",
+      "title:9205832d4fcbbd16bb07b4c69a95bdabaca693b252205714f3382049d6ac9f6b"
     ]
   },
   "manual_article_keys": {},
@@ -4344,7 +4347,28 @@
   ],
   "bootstrap_complete": true,
   "queue": [],
-  "retry_queue": [],
+  "retry_queue": [
+    {
+      "feed_cfg": {
+        "name": "ynet_sport",
+        "display_name": "ynet ספורט",
+        "yemot_path": "ivr2:3/2/5/"
+      },
+      "entry": {
+        "id": "https://www.ynet.co.il/sport/israelisoccer/article/bkrzjocbql",
+        "link": "https://www.ynet.co.il/sport/israelisoccer/article/bkrzjocbql",
+        "title": "חי, מחצית ראשונה: הפועל ת\"א - מכבי ת\"א 0:0"
+      },
+      "guid": "https://www.ynet.co.il/sport/israelisoccer/article/bkrzjocbql",
+      "published_epoch": 1798392977,
+      "attempts": 1,
+      "feed_order": 4,
+      "index": 0,
+      "is_retry": false,
+      "retry_after_epoch": 1798393315,
+      "last_error": "RuntimeError"
+    }
+  ],
   "feed_health": {
     "sport5": {
       "ok": true,

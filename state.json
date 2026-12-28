@@ -331,7 +331,9 @@
       "589cd0a793bd2e89100be2cd3a98850e30c3230a46cb15c04ac30e4c8a586dff",
       "f36dd23f140cd031692a767ee8eeb0a359165c7aad72cc1061f35d7a9bdf3309",
       "dc5a97a15c5d57a14ec16e9562347f2832c966750a9572700428a45121333866",
-      "3551e503eb8436b4861ac13ee8274de564f1238359ca217e75bb6a783bf50c44"
+      "3551e503eb8436b4861ac13ee8274de564f1238359ca217e75bb6a783bf50c44",
+      "3054782150ef5d8cacafd765188740c6cc22beb01667e37eab30cdd7f773caa4",
+      "6a6160c088d4ec72a9fb55e687e46a12776e25038ecbf6e60ee4025c9a8c80b1"
     ],
     "one": [
       "541667",
@@ -1284,7 +1286,8 @@
       "https://www.ynet.co.il/sport/israelisoccer/article/bkiq00ryxmxe",
       "https://www.ynet.co.il/sport/worldbasketball/article/ry00sukggxe",
       "https://www.ynet.co.il/sport/israelibasketball/article/hkrucblz7x",
-      "https://www.ynet.co.il/sport/israelisoccer/article/s1wci11ggqe"
+      "https://www.ynet.co.il/sport/israelisoccer/article/s1wci11ggqe",
+      "https://www.ynet.co.il/sport/israelibasketball/article/byve111ef7e"
     ]
   },
   "feed_article_keys": {
@@ -3035,7 +3038,11 @@
       "url:dc5a97a15c5d57a14ec16e9562347f2832c966750a9572700428a45121333866",
       "title:9cb45e49fef2922988fcf0fef51d9a36c70cae743a350d0425859e6a2fed15b2",
       "url:3551e503eb8436b4861ac13ee8274de564f1238359ca217e75bb6a783bf50c44",
-      "title:55a761ce7d18628e4283d3efb5337f902ea10eaefcd50c17ab731bfc593fa667"
+      "title:55a761ce7d18628e4283d3efb5337f902ea10eaefcd50c17ab731bfc593fa667",
+      "url:3054782150ef5d8cacafd765188740c6cc22beb01667e37eab30cdd7f773caa4",
+      "title:a18df8fa9bec0ce9ab3b9e71f6a5ff9fcfd5f7188400ff80da1e2a8dbe52417f",
+      "url:6a6160c088d4ec72a9fb55e687e46a12776e25038ecbf6e60ee4025c9a8c80b1",
+      "title:310762d85f150ccc0d43ca784f629be1eb7591444294aa707da19b828343e970"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -3938,7 +3945,9 @@
       "url:3508f889f227f5b18fa9bd88cb75c938f3b4907989c3372a19ff52ae094816e9",
       "title:e7d0e1b0d5265dc0db2f0bc8f5b4965c42407993db9645b0dd2b00c63e72e6fb",
       "url:6f091f3ef037e03de59251eb3a632f66f26d37fe31e4afd3b81aad9daa433299",
-      "title:1670b0640dd87c8aa2267f754e847cacf937f29401ab823860f2558c3ca39342"
+      "title:1670b0640dd87c8aa2267f754e847cacf937f29401ab823860f2558c3ca39342",
+      "url:b61a56eb3681b749b617c5cb8748429913438b55f0210ab2c0e55ddf26441633",
+      "title:98a79f26f409bca0d7fe89be3ed04561580506dbd64cf5282b2f2b70b10f0c87"
     ]
   },
   "manual_article_keys": {},
@@ -5182,7 +5191,11 @@
       "url:3551e503eb8436b4861ac13ee8274de564f1238359ca217e75bb6a783bf50c44",
       "title:55a761ce7d18628e4283d3efb5337f902ea10eaefcd50c17ab731bfc593fa667",
       "url:dc5a97a15c5d57a14ec16e9562347f2832c966750a9572700428a45121333866",
-      "title:9cb45e49fef2922988fcf0fef51d9a36c70cae743a350d0425859e6a2fed15b2"
+      "title:9cb45e49fef2922988fcf0fef51d9a36c70cae743a350d0425859e6a2fed15b2",
+      "url:3054782150ef5d8cacafd765188740c6cc22beb01667e37eab30cdd7f773caa4",
+      "title:a18df8fa9bec0ce9ab3b9e71f6a5ff9fcfd5f7188400ff80da1e2a8dbe52417f",
+      "url:6a6160c088d4ec72a9fb55e687e46a12776e25038ecbf6e60ee4025c9a8c80b1",
+      "title:310762d85f150ccc0d43ca784f629be1eb7591444294aa707da19b828343e970"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -5857,7 +5870,9 @@
       "url:3508f889f227f5b18fa9bd88cb75c938f3b4907989c3372a19ff52ae094816e9",
       "title:e7d0e1b0d5265dc0db2f0bc8f5b4965c42407993db9645b0dd2b00c63e72e6fb",
       "url:6f091f3ef037e03de59251eb3a632f66f26d37fe31e4afd3b81aad9daa433299",
-      "title:1670b0640dd87c8aa2267f754e847cacf937f29401ab823860f2558c3ca39342"
+      "title:1670b0640dd87c8aa2267f754e847cacf937f29401ab823860f2558c3ca39342",
+      "url:b61a56eb3681b749b617c5cb8748429913438b55f0210ab2c0e55ddf26441633",
+      "title:98a79f26f409bca0d7fe89be3ed04561580506dbd64cf5282b2f2b70b10f0c87"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -5909,7 +5924,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 300,
+  "processed_since_retry": 303,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

@@ -1321,7 +1321,8 @@
       "https://www.ynet.co.il/sport/israelibasketball/article/byve111ef7e",
       "https://www.ynet.co.il/sport/article/one542956",
       "https://www.ynet.co.il/sport/worldsoccer/article/r1krbqxm7x",
-      "https://www.ynet.co.il/sport/israelisoccer/article/hj9jyxxgxl"
+      "https://www.ynet.co.il/sport/israelisoccer/article/hj9jyxxgxl",
+      "https://www.ynet.co.il/sport/worldbasketball/article/r1fk94xfme"
     ]
   },
   "feed_article_keys": {
@@ -4049,7 +4050,9 @@
       "url:8f7ce3b0c71ec3adf8ba05acd08486c623a5b1d52c69d546fdf7311cab8afc5d",
       "title:26fa8b041e04865c3886e3ab7c75f9426de790f3d66307f673a04c7cc93397f5",
       "url:c6c74c9d71e0165135a63160a24b812f2e2dd0743c2d39f5410b0b23bf9eb30f",
-      "title:b7006acbc57a60b9956bc980cec534aef23298a8eb93308d2c3b6c9fa78ddb0a"
+      "title:b7006acbc57a60b9956bc980cec534aef23298a8eb93308d2c3b6c9fa78ddb0a",
+      "url:7d0baec82135d2a149eabbfbd58710fc767ce6e02ebe03519792f707949f84d1",
+      "title:b1ed556918b67a29e64fdb6465ecb3d5ea58fc0676fc4aea5671e3a77caf6aaf"
     ]
   },
   "manual_article_keys": {},
@@ -6040,7 +6043,9 @@
       "url:8f7ce3b0c71ec3adf8ba05acd08486c623a5b1d52c69d546fdf7311cab8afc5d",
       "title:26fa8b041e04865c3886e3ab7c75f9426de790f3d66307f673a04c7cc93397f5",
       "url:c6c74c9d71e0165135a63160a24b812f2e2dd0743c2d39f5410b0b23bf9eb30f",
-      "title:b7006acbc57a60b9956bc980cec534aef23298a8eb93308d2c3b6c9fa78ddb0a"
+      "title:b7006acbc57a60b9956bc980cec534aef23298a8eb93308d2c3b6c9fa78ddb0a",
+      "url:7d0baec82135d2a149eabbfbd58710fc767ce6e02ebe03519792f707949f84d1",
+      "title:b1ed556918b67a29e64fdb6465ecb3d5ea58fc0676fc4aea5671e3a77caf6aaf"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -6092,7 +6097,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 337,
+  "processed_since_retry": 338,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

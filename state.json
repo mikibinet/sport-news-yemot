@@ -6258,12 +6258,12 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": true,
-      "error": null,
+      "ok": false,
+      "error": "www.one.co.il: valid RSS but returned no entries",
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
       "source_type": "rss",
-      "last_error_log_at": 1798460500
+      "last_error_log_at": 1798519281
     },
     "sport": {
       "ok": true,

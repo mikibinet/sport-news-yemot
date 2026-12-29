@@ -742,7 +742,9 @@
       "543063",
       "543060",
       "543065",
-      "543037"
+      "543037",
+      "543068",
+      "543067"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -4072,7 +4074,11 @@
       "url:452b72778c6a96082cc3cef126317940bd27c2b9e81565e6ff77e98f014c1d90",
       "title:90f8a8c015fd08ccc52d6dfa02fc34ec95856de878bf4865ba1f021658189a62",
       "url:b4e669dbd367c0ca020261cfdb7f703690a9f648da9ab0649d6b182abe74e248",
-      "title:95651b708e6627f88e586aef8d83289dd9ec5e6902aee589cc2409b5927835c7"
+      "title:95651b708e6627f88e586aef8d83289dd9ec5e6902aee589cc2409b5927835c7",
+      "url:8806a1e40db20fe21e938c77ab4454b690b1bb8425646b25114470fbe56e9a11",
+      "title:c788f7cec0c0f384b1b05a51772fd332ede8b670910e0e2d7b545ab1be59464d",
+      "url:86d340add502a50672a3d641af4f828ebcfe7d110194f399a30a1cd7a2b4c138",
+      "title:a8db39cec6833c052e4b7c61538b5185bf1518d4b0aa20ee0e69273098bb70fc"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -6330,7 +6336,11 @@
       "url:452b72778c6a96082cc3cef126317940bd27c2b9e81565e6ff77e98f014c1d90",
       "title:90f8a8c015fd08ccc52d6dfa02fc34ec95856de878bf4865ba1f021658189a62",
       "url:b4e669dbd367c0ca020261cfdb7f703690a9f648da9ab0649d6b182abe74e248",
-      "title:95651b708e6627f88e586aef8d83289dd9ec5e6902aee589cc2409b5927835c7"
+      "title:95651b708e6627f88e586aef8d83289dd9ec5e6902aee589cc2409b5927835c7",
+      "url:8806a1e40db20fe21e938c77ab4454b690b1bb8425646b25114470fbe56e9a11",
+      "title:c788f7cec0c0f384b1b05a51772fd332ede8b670910e0e2d7b545ab1be59464d",
+      "url:86d340add502a50672a3d641af4f828ebcfe7d110194f399a30a1cd7a2b4c138",
+      "title:a8db39cec6833c052e4b7c61538b5185bf1518d4b0aa20ee0e69273098bb70fc"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -6568,7 +6578,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 433,
+  "processed_since_retry": 435,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

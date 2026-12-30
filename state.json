@@ -1,8 +1,6 @@
 {
   "seen_guids": {
     "sport5": [
-      "ddfe15e479dab123ff576e50351563ba3e7a6104a2adb7d83995fbeaec240567",
-      "9b9de554ba300a02a4f66931b4047888008da45f34855ff5e01970d87744247c",
       "22e4d60c27fe82b580012bdddcc61ff6ef6aba761da6ee58bf36c83da231f1e8",
       "184a1c8b72f08efeffb3164ad678d253d92c53aba06b484584a3b80b8762e3a7",
       "3b8b16aadd01f2df0e9a5c8723892ca180e7e81696fd5fcc8d68ee4bcb537a9d",
@@ -500,11 +498,11 @@
       "e4bbc285828d01c86af80674aa914c41b3668450a118c2b5d325ca535e9507a1",
       "9e2ec161e6bd3d23a45d6dc6f4afe0acb47dfd3fbf641131b03a5acdffcf1e34",
       "e03a178d0303d0bcae5bec92e8ba6ec37c25521cfc36c47fba841f9637c2dc47",
-      "fb67bffe93239d050997d57657b929d34cda2479a04dcbf9900f2999351470a0"
+      "fb67bffe93239d050997d57657b929d34cda2479a04dcbf9900f2999351470a0",
+      "58121c584db5f29c9483e289cef251b42769a06a424192e3f028440c744886bb",
+      "3e55ec5c054dcd3cfb05b78f12bac8bf7ee4ed0bc85f7606729bb1ef836fca2e"
     ],
     "one": [
-      "542659",
-      "542657",
       "542653",
       "542656",
       "542615",
@@ -1002,7 +1000,9 @@
       "543172",
       "543166",
       "543247",
-      "543248"
+      "543248",
+      "543249",
+      "543167"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -1917,7 +1917,8 @@
       "https://www.ynet.co.il/sport/israelisoccer/article/r1gtb5mf7e",
       "https://www.ynet.co.il/sport/israelisoccer/article/ryzuxdzmqx",
       "https://livegame.ynet.co.il/games/543172",
-      "https://livegame.ynet.co.il/games/543166"
+      "https://livegame.ynet.co.il/games/543166",
+      "https://www.ynet.co.il/sport/israelibasketball/article/s1qqhtzzxg"
     ]
   },
   "feed_article_keys": {
@@ -3468,10 +3469,6 @@
       "title:77232eaebcedc4052b2a5ce98191ae169629103bc60b1c788ff43d8a708bbe2f"
     ],
     "sport5": [
-      "title:f0a356a43b3700d94afa9082a37efd8b623d1a7191ffd8dddeb7dcf2a77c926d",
-      "url:ad9aa16b4b7f97419b89be574cc0775873a761019ec56054cc650ee699b29fb0",
-      "title:9ecb5f4478236e63d690a28b99ff478a9a4fc4d7d15dbbb4c723d0d455fbe2cc",
-      "url:67041988884bf51dac78e6f1d48ea87a8f1bb013b229522ac9b76d989f61dae5",
       "title:5c1929515cd0b7a027271fc5f6b7ad6c5c8b21a5c422f8e5283ab530fbbb1b00",
       "url:b5572ba1b853d5a5526e6fe3b1db825164336d519d63e0bcbb9ed7f55105592d",
       "title:962acce3d4f2144ef3d706b19c2299f1d222386de61cc6fb082954e2e4c17bc7",
@@ -4467,13 +4464,13 @@
       "url:e03a178d0303d0bcae5bec92e8ba6ec37c25521cfc36c47fba841f9637c2dc47",
       "title:7916d6d056b22c85ca8fec2b2e6ab3d0c158c3b811335263eeb09ca1f44df943",
       "url:fb67bffe93239d050997d57657b929d34cda2479a04dcbf9900f2999351470a0",
-      "title:266859473998d08bd803c5a220d67b7d58adc28ce3ba4f4431a806093a8334b4"
+      "title:266859473998d08bd803c5a220d67b7d58adc28ce3ba4f4431a806093a8334b4",
+      "url:58121c584db5f29c9483e289cef251b42769a06a424192e3f028440c744886bb",
+      "title:227cab3012f7ef0ba3e04942d3985bc90b8db386b464e5fd2140f5869492ecb0",
+      "url:3e55ec5c054dcd3cfb05b78f12bac8bf7ee4ed0bc85f7606729bb1ef836fca2e",
+      "title:c0ef08740704c0404b3a82fddef172f49ca55b26fcad12fd775fda4235388556"
     ],
     "one": [
-      "url:e09e223fc8390613b2767661a6972634ba68b9065d832db96e1f8c5711809b7f",
-      "title:a7cc087919b1482188749b16934ff6649bbeaf55d6b367406a66ecc39ff6eece",
-      "url:dfaca7fcdd328920611d27c36e1fc85b2b6921229ec1a1817c597a97ed7e33df",
-      "title:aac89626423cc8233fe8530a24f17729f3aa8884ce50a5f3422f952caf6fbc6e",
       "url:797b1110b30ba53a00cfd7538a41943fe6f5247985be28fd740ac28d525a749d",
       "title:818eca69c3a52ea510c5fc3a5e9496a3e30ec49b20df86d095d2e38eae8f2694",
       "url:34d27818e537fec6d249e1bfc424dfbe694a6c322059b63bb8c88c9dfe6a3dcb",
@@ -5469,7 +5466,11 @@
       "url:c15459022197a900a12385a8c8a2cba4977a64c181e3e63a932cfd34d4005d64",
       "title:e94cc4b5fa87989ea80e273d066c2b415869df014f41908664649ed46e9ff761",
       "url:e7e81dd28886afa70c3d378555ef12edea229f949cb5bb1d765fb718959063de",
-      "title:a6b70c37f38241e611c7229a93e4c490baea1b9895b80b540d495bf30c4a3f3b"
+      "title:a6b70c37f38241e611c7229a93e4c490baea1b9895b80b540d495bf30c4a3f3b",
+      "url:07789b0be865c797460a1111a75039af9838183ca23703a3f95d12b41cd374a9",
+      "title:d64dcdfaa3c2f35adaf32291435f381433b9811c342629350ea1f44304e8836f",
+      "url:f210b8e33aa4a5fccfb6802bd9178d22284c11e96db91f77a42cd4ca25c36bf6",
+      "title:692cea33fc6dcdb60820e87e16910606cf5b867618a53b5e03e1cbca556ff70e"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -5818,7 +5819,9 @@
       "url:286569ddc5d8baec1f7c0d631bd74b0ea905b097f7cac2c5d3fb1663e3a30597",
       "title:9191fb9bdd601dd820314da839c9f75653e493e2a4bb8d2be8e72d0aff548a11",
       "url:1690eba9f6d77f68ed65fd29e15cd4686a866c0b09b835e025418dfb769cf6f5",
-      "title:7016e8e0d9446abff5d352cbd041a2b4d0e4ead5aa72db7ff6a297b1c290fc54"
+      "title:7016e8e0d9446abff5d352cbd041a2b4d0e4ead5aa72db7ff6a297b1c290fc54",
+      "url:d1f2439d4669f9e751534052ff7e2a81a75e089fbea8cc19f232694d9c3af455",
+      "title:48aad126c70217f0bd61a7afd64587614fb69b122038a6b2e0a9945c5035999f"
     ]
   },
   "manual_article_keys": {},
@@ -7876,7 +7879,11 @@
       "url:e03a178d0303d0bcae5bec92e8ba6ec37c25521cfc36c47fba841f9637c2dc47",
       "title:7916d6d056b22c85ca8fec2b2e6ab3d0c158c3b811335263eeb09ca1f44df943",
       "url:fb67bffe93239d050997d57657b929d34cda2479a04dcbf9900f2999351470a0",
-      "title:266859473998d08bd803c5a220d67b7d58adc28ce3ba4f4431a806093a8334b4"
+      "title:266859473998d08bd803c5a220d67b7d58adc28ce3ba4f4431a806093a8334b4",
+      "url:58121c584db5f29c9483e289cef251b42769a06a424192e3f028440c744886bb",
+      "title:227cab3012f7ef0ba3e04942d3985bc90b8db386b464e5fd2140f5869492ecb0",
+      "url:3e55ec5c054dcd3cfb05b78f12bac8bf7ee4ed0bc85f7606729bb1ef836fca2e",
+      "title:c0ef08740704c0404b3a82fddef172f49ca55b26fcad12fd775fda4235388556"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -8799,7 +8806,11 @@
       "url:c15459022197a900a12385a8c8a2cba4977a64c181e3e63a932cfd34d4005d64",
       "title:e94cc4b5fa87989ea80e273d066c2b415869df014f41908664649ed46e9ff761",
       "url:e7e81dd28886afa70c3d378555ef12edea229f949cb5bb1d765fb718959063de",
-      "title:a6b70c37f38241e611c7229a93e4c490baea1b9895b80b540d495bf30c4a3f3b"
+      "title:a6b70c37f38241e611c7229a93e4c490baea1b9895b80b540d495bf30c4a3f3b",
+      "url:07789b0be865c797460a1111a75039af9838183ca23703a3f95d12b41cd374a9",
+      "title:d64dcdfaa3c2f35adaf32291435f381433b9811c342629350ea1f44304e8836f",
+      "url:f210b8e33aa4a5fccfb6802bd9178d22284c11e96db91f77a42cd4ca25c36bf6",
+      "title:692cea33fc6dcdb60820e87e16910606cf5b867618a53b5e03e1cbca556ff70e"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -9069,7 +9080,9 @@
       "url:286569ddc5d8baec1f7c0d631bd74b0ea905b097f7cac2c5d3fb1663e3a30597",
       "title:9191fb9bdd601dd820314da839c9f75653e493e2a4bb8d2be8e72d0aff548a11",
       "url:1690eba9f6d77f68ed65fd29e15cd4686a866c0b09b835e025418dfb769cf6f5",
-      "title:7016e8e0d9446abff5d352cbd041a2b4d0e4ead5aa72db7ff6a297b1c290fc54"
+      "title:7016e8e0d9446abff5d352cbd041a2b4d0e4ead5aa72db7ff6a297b1c290fc54",
+      "url:d1f2439d4669f9e751534052ff7e2a81a75e089fbea8cc19f232694d9c3af455",
+      "title:48aad126c70217f0bd61a7afd64587614fb69b122038a6b2e0a9945c5035999f"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -9096,12 +9109,12 @@
       },
       "guid": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
       "published_epoch": null,
-      "attempts": 7,
+      "attempts": 8,
       "feed_order": 0,
       "index": 4,
       "is_retry": false,
       "last_error": "RuntimeError",
-      "retry_after_epoch": 1798655485
+      "retry_after_epoch": 1798656698
     }
   ],
   "feed_health": {
@@ -9142,7 +9155,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 26,
+  "processed_since_retry": 31,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

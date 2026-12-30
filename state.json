@@ -1825,7 +1825,8 @@
       "https://www.ynet.co.il/sport/worldbasketball/article/rji64ozgzqg",
       "https://www.ynet.co.il/sport/israelisoccer/article/rjrbdqgzmx",
       "https://www.ynet.co.il/sport/worldsoccer/article/h18wgxzgme",
-      "https://www.ynet.co.il/sport/worldbasketball/article/ryu1svmg7e"
+      "https://www.ynet.co.il/sport/worldbasketball/article/ryu1svmg7e",
+      "https://www.ynet.co.il/sport/israelisoccer/article/b1rh0ifg7g"
     ]
   },
   "feed_article_keys": {
@@ -5561,7 +5562,9 @@
       "url:df8937019469fbcec04305a65ed91954296e7ab5a3eaed5fde9cdd0dc3f81ed1",
       "title:549a3d5cf45c2f32416080fc4a83d5c68d90f548b8b1e504041cddf7fac98a2a",
       "url:ffdbe8d56cd0282e07a9bcdf87786661671a594c56ca2f0af1581163d193bd1b",
-      "title:95415a88ca6ffc3547d6c6bdb0f1170159bba3606ce1d2dd6435f844c57718e6"
+      "title:95415a88ca6ffc3547d6c6bdb0f1170159bba3606ce1d2dd6435f844c57718e6",
+      "url:cf582ce3615b9ff86e551afea059ea3dcdb2646714b7e22d79980187fb86b878",
+      "title:bdabf4d9302e00c17e0fc910f7b34d176e0d7be11504fa42985f89fd79fdcbe2"
     ]
   },
   "manual_article_keys": {},
@@ -8538,7 +8541,9 @@
       "url:df8937019469fbcec04305a65ed91954296e7ab5a3eaed5fde9cdd0dc3f81ed1",
       "title:549a3d5cf45c2f32416080fc4a83d5c68d90f548b8b1e504041cddf7fac98a2a",
       "url:ffdbe8d56cd0282e07a9bcdf87786661671a594c56ca2f0af1581163d193bd1b",
-      "title:95415a88ca6ffc3547d6c6bdb0f1170159bba3606ce1d2dd6435f844c57718e6"
+      "title:95415a88ca6ffc3547d6c6bdb0f1170159bba3606ce1d2dd6435f844c57718e6",
+      "url:cf582ce3615b9ff86e551afea059ea3dcdb2646714b7e22d79980187fb86b878",
+      "title:bdabf4d9302e00c17e0fc910f7b34d176e0d7be11504fa42985f89fd79fdcbe2"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -8561,12 +8566,12 @@
       "source_type": "html_scrape"
     },
     "one": {
-      "ok": true,
-      "error": null,
+      "ok": false,
+      "error": "www.one.co.il: valid RSS but returned no entries",
       "source_url": "https://www.one.co.il/RSS/",
       "fallback_used": false,
       "source_type": "rss",
-      "last_error_log_at": 1798557677
+      "last_error_log_at": 1798627880
     },
     "sport": {
       "ok": true,
@@ -8590,7 +8595,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 204,
+  "processed_since_retry": 205,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

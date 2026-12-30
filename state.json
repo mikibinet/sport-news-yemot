@@ -1,8 +1,6 @@
 {
   "seen_guids": {
     "sport5": [
-      "386cf9382915404030ae35d25efbbb250d763898fb8cab51f9e9013c7a828ce4",
-      "aeed77e3a7278bedc2f6e2ed92514717d1390cfde20f7012be99cab2ce97e6f6",
       "c9f50e41726d6eb326e5a5a946eab4527c44265357e7561de68d17f9fd6b70a3",
       "558d087d600c0c48d370cfd3c1b5d066263791f1307ce3cdf50a9a1c94af2947",
       "0fd38e9bddf8e2238d1966f2e12d1bc18b5ad15a024931c1b3bbb03e45010342",
@@ -499,7 +497,10 @@
       "490b9b846553802acfdc3635a697238daaa4473a3057aba01e6dabeca1b500de",
       "efc9e02ffde6a8c2b4808e4ac01d49308c040cfccc4d657260e8a5f368c69c20",
       "64457f68358d9bebd235662bd0beb8df1d2a4faf9dd475d54cb6d1416c08aafb",
-      "8414ff4f75ac7ce82ea964df67d64d2f20afca4216220619ece324854a869a47"
+      "8414ff4f75ac7ce82ea964df67d64d2f20afca4216220619ece324854a869a47",
+      "cc0de75960e4069a170ec971408e94b07e504bdf9ea5bdff4ab3163b4d70c6d3",
+      "8a615237ba592682185d80a10411ab824fb346614ea3a910500424a019e97705",
+      "f9b5787fecd78ce0e172fc6c876f528189881ef3e34c4db162bb60e551995e95"
     ],
     "one": [
       "542687",
@@ -1890,7 +1891,8 @@
       "https://www.ynet.co.il/sport/israelisoccer/article/b1rh0ifg7g",
       "https://www.ynet.co.il/sport/israelibasketball/article/ryzk3wgmxe",
       "https://www.ynet.co.il/sport/article/hkwhwnezml",
-      "https://www.ynet.co.il/sport/israelisoccer/article/syock9gmmx"
+      "https://www.ynet.co.il/sport/israelisoccer/article/syock9gmmx",
+      "https://www.ynet.co.il/sport/israelisoccer/article/r1gtb5mf7e"
     ]
   },
   "feed_article_keys": {
@@ -3397,12 +3399,6 @@
       "title:a7e31c44df5ad3a4a9ccb3ae2ec043b9caed0b5ba10ccfa2e89b32308698bff4"
     ],
     "sport5": [
-      "url:0fd38e9bddf8e2238d1966f2e12d1bc18b5ad15a024931c1b3bbb03e45010342",
-      "title:4784256dca77362e32ddd8525f37817e3ac4c5d9139351bf53382781084f86cb",
-      "url:20725b7653faadcee1bfa9abbcbdcd34379d73ecc7f5d004d6d663c9386e6932",
-      "title:601e85bca1fe7a64876575528c59e8dc82a39ec9755a432df3a9c0370593c798",
-      "url:831df03eeca8b69a9d58cfc689a3145dad134626a5ac2b2de91f9d836502013b",
-      "title:eee5929a2d4e85db634ca72d479e03637c6fe5e9785c2b951e04146d9bd448b0",
       "url:ef5c0972b524feb0d4ffd92c2f11b65a2cf8c3bd3f3a78ad02f5e403601c87af",
       "title:7c92f1e4f1c00c01c008fc535ad5af557bf54682b16dc57ad404032cc50e0b91",
       "url:99944c39156784e7cd638380de93cc9a53c9464603230b9a00041ba59e44674c",
@@ -4396,7 +4392,13 @@
       "url:64457f68358d9bebd235662bd0beb8df1d2a4faf9dd475d54cb6d1416c08aafb",
       "title:3a34d9551716b2ce1316378e1b44fb0ad83683e61af52c3266a89c670d8bdff9",
       "url:8414ff4f75ac7ce82ea964df67d64d2f20afca4216220619ece324854a869a47",
-      "title:c57f0d3e2c460ccefdddccb5d4a96d97662f6ea15f171e004d40489fd00181d9"
+      "title:c57f0d3e2c460ccefdddccb5d4a96d97662f6ea15f171e004d40489fd00181d9",
+      "url:cc0de75960e4069a170ec971408e94b07e504bdf9ea5bdff4ab3163b4d70c6d3",
+      "title:4e8bccc154163fcdfaf9efd7f4a372de634f98ba6fb700242fdd77b47c8ae4dd",
+      "url:8a615237ba592682185d80a10411ab824fb346614ea3a910500424a019e97705",
+      "title:fa55bbcc584401dae264bcd6b8124d57b8b90e865a755a953cc938802f833a4b",
+      "url:f9b5787fecd78ce0e172fc6c876f528189881ef3e34c4db162bb60e551995e95",
+      "title:2470cd943f84521715bba32c6d6f08dd30ab76329e00f3fb4193eff81e47a252"
     ],
     "one": [
       "url:705ac459a1b19afb2f4d0ed786b8aab999f403d5be8a8a4f27c3bb95dbefe605",
@@ -5739,7 +5741,9 @@
       "url:bf782725879158e9085bf5f37efc406e1b4825ce1390bdead768058ff3c34333",
       "title:22c5b41d018aaa1c74f3cf7cb4e9e7072558b72d936972adc397e44a4988b1fb",
       "url:6762d5b91c0e70d60b8e669e8934e99f698b17921e5d6537eaef3b9d603aaa35",
-      "title:cf8e8b7e1f61caa337d5f19504bc5912a034ee021ae8bb933e8a20e81fe5a2f3"
+      "title:cf8e8b7e1f61caa337d5f19504bc5912a034ee021ae8bb933e8a20e81fe5a2f3",
+      "url:87e9f680436348fb7e0efdf6878e7a61f8ca82341e328eedd59564b9998aa643",
+      "title:73826348e905ba5ed40a12bd119691f4a79652769d7a1d004ba7759dcd487a07"
     ]
   },
   "manual_article_keys": {},
@@ -7723,7 +7727,11 @@
       "url:64457f68358d9bebd235662bd0beb8df1d2a4faf9dd475d54cb6d1416c08aafb",
       "title:3a34d9551716b2ce1316378e1b44fb0ad83683e61af52c3266a89c670d8bdff9",
       "url:8414ff4f75ac7ce82ea964df67d64d2f20afca4216220619ece324854a869a47",
-      "title:c57f0d3e2c460ccefdddccb5d4a96d97662f6ea15f171e004d40489fd00181d9"
+      "title:c57f0d3e2c460ccefdddccb5d4a96d97662f6ea15f171e004d40489fd00181d9",
+      "url:8a615237ba592682185d80a10411ab824fb346614ea3a910500424a019e97705",
+      "title:fa55bbcc584401dae264bcd6b8124d57b8b90e865a755a953cc938802f833a4b",
+      "url:f9b5787fecd78ce0e172fc6c876f528189881ef3e34c4db162bb60e551995e95",
+      "title:2470cd943f84521715bba32c6d6f08dd30ab76329e00f3fb4193eff81e47a252"
     ],
     "one": [
       "title:82a6abdf40ffe9dbf035e071830bb42bb37fa3b4aa4770a9935999400a4b33da",
@@ -8868,7 +8876,9 @@
       "url:bf782725879158e9085bf5f37efc406e1b4825ce1390bdead768058ff3c34333",
       "title:22c5b41d018aaa1c74f3cf7cb4e9e7072558b72d936972adc397e44a4988b1fb",
       "url:6762d5b91c0e70d60b8e669e8934e99f698b17921e5d6537eaef3b9d603aaa35",
-      "title:cf8e8b7e1f61caa337d5f19504bc5912a034ee021ae8bb933e8a20e81fe5a2f3"
+      "title:cf8e8b7e1f61caa337d5f19504bc5912a034ee021ae8bb933e8a20e81fe5a2f3",
+      "url:87e9f680436348fb7e0efdf6878e7a61f8ca82341e328eedd59564b9998aa643",
+      "title:73826348e905ba5ed40a12bd119691f4a79652769d7a1d004ba7759dcd487a07"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -8920,7 +8930,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 280,
+  "processed_since_retry": 284,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -9009,7 +9019,9 @@
       "url:83f34cc697db1e20c1276639ba134fe4293a6923bb8a67f555fe2fdda0399135",
       "title:e8b1cfd731dfcd9bc947d883b5196d5d8510cf6a1982cf0bccaa6e7c4bfdf387",
       "url:19a145801c965fd233d971e72985f989366883469253c4c30cfe18529a9ee5b1",
-      "title:8825ecdaa3908f7b7753122263f5e937c2847b751cb2c3e404c6d4cdb05677e4"
+      "title:8825ecdaa3908f7b7753122263f5e937c2847b751cb2c3e404c6d4cdb05677e4",
+      "url:cc0de75960e4069a170ec971408e94b07e504bdf9ea5bdff4ab3163b4d70c6d3",
+      "title:4e8bccc154163fcdfaf9efd7f4a372de634f98ba6fb700242fdd77b47c8ae4dd"
     ],
     "one": [
       "url:e023657084cfc1893b47f749350b30017b7dc7a59fcd4b87d1a92e95b62ed422",

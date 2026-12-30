@@ -503,7 +503,6 @@
       "b20b047ab2888a80dba7387c7de440b57f8eb3c735f203dedd1083dd45b1601d"
     ],
     "one": [
-      "542673",
       "542670",
       "542669",
       "542667",
@@ -1002,7 +1001,8 @@
       "543233",
       "543240",
       "543224",
-      "543239"
+      "543239",
+      "543238"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -4443,8 +4443,6 @@
       "title:a968afab0c7fb8321ed2178bee88ff31799d97f605bc905a1d3f9ee0948d33a4"
     ],
     "one": [
-      "url:4154fe6c5fdd6dc7a8a3541f0d627bf49574e7c879f1e32799f7a7a9257878d9",
-      "title:93ba480b9896d18ff771c05e02199562d8cb362632dbcb71c7c4c337c8eed351",
       "url:08f751046b7f33b7ce9c1acc779b4184dc49f5621af54af12b0427b872b80a33",
       "title:8cbe2b147187ed3799aafa95d13e3a8bf603e9d4bc37c61996d5f381abba1225",
       "url:47401c308919a348f82cd7e484b52bbd6fac98f450f4c7d451a3a81dc4a669e2",
@@ -5442,7 +5440,9 @@
       "url:f7f17d4cd5bcee2e35fdb058d46c7586c18b5527fb807f6ee1926ea69247b9cb",
       "title:9d76763c6bdbb8657cda3850ba7a4777149f56cde4d083fdfd284958a135b0a9",
       "url:bde312a69dcd7cee90d3b3be15a914f304893ec6aa792dc42a6fc8fe14fc5f3a",
-      "title:a925da19c1442259d61cb8042d75ebb6920af8991f5498190076ea48a555ae65"
+      "title:a925da19c1442259d61cb8042d75ebb6920af8991f5498190076ea48a555ae65",
+      "url:313fe0bfe79d3080447559173ed08a50046f6b38f8ba58e06c7f24d738f4d3b6",
+      "title:e37f8eb0c3298c8dfe0265d997d55833616b4fb74dfcd94b4e97e5fc330091c8"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -8995,7 +8995,28 @@
   ],
   "bootstrap_complete": true,
   "queue": [],
-  "retry_queue": [],
+  "retry_queue": [
+    {
+      "feed_cfg": {
+        "name": "one",
+        "display_name": "וואן",
+        "yemot_path": "ivr2:3/2/2/"
+      },
+      "entry": {
+        "id": "543238",
+        "link": "https://www.one.co.il/Article/543238.html?ref=rss",
+        "title": "פ.ס.ז' מכינה עסקת ענק, נוסה בדרך לארסנל?"
+      },
+      "guid": "543238",
+      "published_epoch": 1798648620,
+      "attempts": 1,
+      "feed_order": 1,
+      "index": 2,
+      "is_retry": false,
+      "retry_after_epoch": 1798650378,
+      "last_error": "TTSRateLimited"
+    }
+  ],
   "feed_health": {
     "sport5": {
       "ok": true,
@@ -9137,5 +9158,7 @@
       "url:e023657084cfc1893b47f749350b30017b7dc7a59fcd4b87d1a92e95b62ed422",
       "title:e1611862f2864b05d859e4be16af475024c773dfb893e8d14d96242d22d21815"
     ]
-  }
+  },
+  "tts_rate_limit_count": 1,
+  "tts_resume_epoch": 1798650378
 }

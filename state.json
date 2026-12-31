@@ -503,7 +503,6 @@
       "d80e979d65843ad116db746f0dfeeadbd9cca3dc6c763a11f070153c7e7fc171"
     ],
     "one": [
-      "542704",
       "542702",
       "542701",
       "542700",
@@ -1002,7 +1001,8 @@
       "543276",
       "543275",
       "543278",
-      "543279"
+      "543279",
+      "543266"
     ],
     "sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -1960,7 +1960,8 @@
       "https://www.ynet.co.il/sport/israelisoccer/article/h16hqx7z7g",
       "https://www.ynet.co.il/sport/israelisoccer/article/ry5oeq7mmx",
       "https://www.ynet.co.il/sport/worldbasketball/article/skpmpx7gxx",
-      "https://www.ynet.co.il/sport/article/one543270"
+      "https://www.ynet.co.il/sport/article/one543270",
+      "https://www.ynet.co.il/sport/israelisoccer/article/h1yljpqgmx"
     ]
   },
   "feed_article_keys": {
@@ -4569,8 +4570,6 @@
       "title:d12faeb5279d693eae8eb746dcfcd172db7c49183843a60f1728ecfba4d7ed78"
     ],
     "one": [
-      "url:fe598e065b26e4fa57d3909201416836582005ea5b784e9881bc4fbd1cfb04f3",
-      "title:936deda98afec861717c8c4528d1e0058c44555497937e1137be084f76780d65",
       "url:6e7c9052c24c717c8b68e0a8c0a4ae60068b533dd214e870f0afc1a1e744256c",
       "title:5b9787fa3b8dbb8be706e1d6f02249271e4c65415216d189378325be5f07c5d8",
       "url:00ec349f578a4f15543ad0593c12e5bab85cdda89b2f1931ece623e572eb5de4",
@@ -5568,7 +5567,9 @@
       "url:1c78718d0812489979d17b1463eb58835fde34d2b1b77ec3bdb2b4f126dc7c8b",
       "title:25d873c998807711cd6e230aeedb51a7b148103e0caed7233201edb8232baab3",
       "url:47c288c62ced7b22f9654babc3859cd29c156a25508293cf56f551bd142f8981",
-      "title:fd5b805914b91e583eac8f4521d9f4a7c18d281e88f8b661e3ea9d483da908fa"
+      "title:fd5b805914b91e583eac8f4521d9f4a7c18d281e88f8b661e3ea9d483da908fa",
+      "url:49eb360e022a5359b96583dd2fef035ff635cc4c5b2f1dcef9f908952aa91a82",
+      "title:1c54eaacfec54115bac68447a49d5d190bce94752b291afa1eb9219d72cc9134"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -5947,7 +5948,9 @@
       "url:d2199341428299affe8e6e44e9417af85b556c4fdcd022bfd1b1167020b6a1eb",
       "title:d6912da03bc605b27678d0faece8b2d0b1c8398d0963acc2af803ace04dda169",
       "url:1dcab3c727e52be18a32a056c00eb813100170714df0417eb7e52b228cd9c64e",
-      "title:df70d03660449332ba1984a7000996faf3b51704c2e763a37f38e0fd87533f37"
+      "title:df70d03660449332ba1984a7000996faf3b51704c2e763a37f38e0fd87533f37",
+      "url:a44100f802034cdcb593f92dd4cca951641ac067f29987242092cbb5a055be07",
+      "title:e7c827f83dfffa0871afea58f7434a0996b41254aad3e831c06c6104ce0ad281"
     ]
   },
   "manual_article_keys": {},
@@ -9102,7 +9105,9 @@
       "url:1c78718d0812489979d17b1463eb58835fde34d2b1b77ec3bdb2b4f126dc7c8b",
       "title:25d873c998807711cd6e230aeedb51a7b148103e0caed7233201edb8232baab3",
       "url:47c288c62ced7b22f9654babc3859cd29c156a25508293cf56f551bd142f8981",
-      "title:fd5b805914b91e583eac8f4521d9f4a7c18d281e88f8b661e3ea9d483da908fa"
+      "title:fd5b805914b91e583eac8f4521d9f4a7c18d281e88f8b661e3ea9d483da908fa",
+      "url:49eb360e022a5359b96583dd2fef035ff635cc4c5b2f1dcef9f908952aa91a82",
+      "title:1c54eaacfec54115bac68447a49d5d190bce94752b291afa1eb9219d72cc9134"
     ],
     "ynet_sport": [
       "url:911c100ad0d230806c358324b1d2e46cd65fbb2ceee2cf823c5d7fe4676fc895",
@@ -9402,7 +9407,9 @@
       "url:d2199341428299affe8e6e44e9417af85b556c4fdcd022bfd1b1167020b6a1eb",
       "title:d6912da03bc605b27678d0faece8b2d0b1c8398d0963acc2af803ace04dda169",
       "url:1dcab3c727e52be18a32a056c00eb813100170714df0417eb7e52b228cd9c64e",
-      "title:df70d03660449332ba1984a7000996faf3b51704c2e763a37f38e0fd87533f37"
+      "title:df70d03660449332ba1984a7000996faf3b51704c2e763a37f38e0fd87533f37",
+      "url:a44100f802034cdcb593f92dd4cca951641ac067f29987242092cbb5a055be07",
+      "title:e7c827f83dfffa0871afea58f7434a0996b41254aad3e831c06c6104ce0ad281"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -9429,12 +9436,12 @@
       },
       "guid": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
       "published_epoch": null,
-      "attempts": 54,
+      "attempts": 55,
       "feed_order": 0,
       "index": 4,
       "is_retry": false,
       "last_error": "RuntimeError",
-      "retry_after_epoch": 1798696284
+      "retry_after_epoch": 1798697477
     }
   ],
   "feed_health": {
@@ -9475,7 +9482,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 128,
+  "processed_since_retry": 130,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

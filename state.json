@@ -2065,7 +2065,8 @@
       "https://www.ynet.co.il/sport/israelisoccer/article/hjd1kwvgmg",
       "https://www.ynet.co.il/sport/article/rjhibkegxl",
       "https://www.ynet.co.il/sport/article/b1bktqabql",
-      "https://www.ynet.co.il/sport/article/one543295"
+      "https://www.ynet.co.il/sport/article/one543295",
+      "https://www.ynet.co.il/sport/israelisoccer/article/hj011fhez7l"
     ]
   },
   "feed_article_keys": {
@@ -6254,7 +6255,9 @@
       "url:1c2edba84f8ae88c9c7e8c6c60d8805e386f5bece12fbf8cff3a610b05861992",
       "title:c47d9f66ad3b97163ab23e9e3600565cbca9ca880b44bbb74abcd0a60a7dc385",
       "url:787089bae7bfb689aad7aa78c827871a8402aab4b0c11b25888382803f0f0167",
-      "title:07f6197eec3436b25530b66b0c8a54b3f8238499f05dfdec7cc08f853579ca64"
+      "title:07f6197eec3436b25530b66b0c8a54b3f8238499f05dfdec7cc08f853579ca64",
+      "url:66516f30a0ae86b2ccd0f06f13d2dcaf3b032b637c36a63ded83bace0ed2b3f8",
+      "title:642f7bf39cc74d13f04e89bce770e8a92ce049b09a0e9f31508d79e2896f45db"
     ]
   },
   "manual_article_keys": {},
@@ -10029,7 +10032,9 @@
       "url:1c2edba84f8ae88c9c7e8c6c60d8805e386f5bece12fbf8cff3a610b05861992",
       "title:c47d9f66ad3b97163ab23e9e3600565cbca9ca880b44bbb74abcd0a60a7dc385",
       "url:787089bae7bfb689aad7aa78c827871a8402aab4b0c11b25888382803f0f0167",
-      "title:07f6197eec3436b25530b66b0c8a54b3f8238499f05dfdec7cc08f853579ca64"
+      "title:07f6197eec3436b25530b66b0c8a54b3f8238499f05dfdec7cc08f853579ca64",
+      "url:66516f30a0ae86b2ccd0f06f13d2dcaf3b032b637c36a63ded83bace0ed2b3f8",
+      "title:642f7bf39cc74d13f04e89bce770e8a92ce049b09a0e9f31508d79e2896f45db"
     ]
   },
   "bootstrap_revision": "9e4b2d2348301b014baf936f3002c30d5f7e58c8c7851905ce3729b2a7018453",
@@ -10056,12 +10061,12 @@
       },
       "guid": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
       "published_epoch": null,
-      "attempts": 121,
+      "attempts": 122,
       "feed_order": 0,
       "index": 4,
       "is_retry": false,
       "last_error": "RuntimeError",
-      "retry_after_epoch": 1798750972
+      "retry_after_epoch": 1798752099
     }
   ],
   "feed_health": {
@@ -10102,7 +10107,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 367,
+  "processed_since_retry": 368,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

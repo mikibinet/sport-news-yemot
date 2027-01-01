@@ -10502,29 +10502,7 @@
   ],
   "bootstrap_complete": true,
   "queue": [],
-  "retry_queue": [
-    {
-      "feed_cfg": {
-        "name": "sport5",
-        "display_name": "ספורט 5",
-        "yemot_path": "ivr2:3/2/1/"
-      },
-      "entry": {
-        "id": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
-        "link": "https://www.sport5.co.il/articles.aspx?FolderID=7803&docID=575295",
-        "title": "מכבי ת\"א או הפועל ב\"ש? חידון מיוחד"
-      },
-      "guid": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
-      "published_epoch": null,
-      "attempts": 192,
-      "feed_order": 0,
-      "index": 4,
-      "is_retry": false,
-      "last_error": "RuntimeError",
-      "retry_after_epoch": 1798811515,
-      "detected_epoch": 1798811458
-    }
-  ],
+  "retry_queue": [],
   "feed_health": {
     "sport5": {
       "ok": true,
@@ -10563,7 +10541,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 527,
+  "processed_since_retry": 0,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -10676,7 +10654,9 @@
       "url:7956e48b9287d1629be8074e645d2bb6dec55e8cee812c5757a8877533767002",
       "title:ca9cb17d716778a5fd1947af89810b7273bc7c31a9f0b1a08a0a050d97579f14",
       "url:ac8a2390e88deeeda8c0696a8137ab795ef1cbc18afd68b3b75a31a1cf97ffc8",
-      "title:d1bb7bdbed7cdf8e22de84fb9606c6e841abbc5ee88eb5164dde34c1ba6802c4"
+      "title:d1bb7bdbed7cdf8e22de84fb9606c6e841abbc5ee88eb5164dde34c1ba6802c4",
+      "url:812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
+      "title:85e4b28acf92cca2cde0332652d791b702081ee5893627352919f13b832ad612"
     ],
     "one": [
       "url:e023657084cfc1893b47f749350b30017b7dc7a59fcd4b87d1a92e95b62ed422",
@@ -10687,5 +10667,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798811461
+  "last_scan_at": 1798812062
 }

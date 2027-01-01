@@ -1,8 +1,6 @@
 {
   "seen_guids": {
     "sport5": [
-      "20217850d7a12825e9a09c052a3c0f2bd98acf2b45ca81417dcba87d48fe65f8",
-      "a205c8c3a74afe7a8021ab63a050a0edbd5be4cd684695aa7566af3fffb93f29",
       "0450ef564da9cbae1ad9888197fbc76f9462e3fc7dd94f9a17768a0f0bd91150",
       "6348ac2601f6076d1ed4960e5f1a5b4b1d753e7e0f4489c7e41a8b2f9e86b15d",
       "78e40a55960510f00927b47a829ce5cea3babacd6f9a38555f1d36dbfa8a4c1b",
@@ -500,7 +498,9 @@
       "3fea2c46883251858661ad62bc8373840372ef7c65d91cbbd5f73d0272e3e92b",
       "e17d7b95a2105db20de04b679220bf8a920c5ef34db7fe852a6c41909edf281a",
       "48fde84fc9dbaee89b54fb5dd4a6470e0ba6f6dd1f57ed15a9c1b32887b33c04",
-      "9ec435278e25db946de5dbb36e348f5993260949c4cb7e5433ad1f5feb028e8e"
+      "9ec435278e25db946de5dbb36e348f5993260949c4cb7e5433ad1f5feb028e8e",
+      "86a669957b28afa880b1c81a75b9f3a98a919d94c3e50cd2ab79c43ddd290a02",
+      "5f83e5185af0f69ffbece59702bb2a3694a2111e52f99df987e0544bcce0d28b"
     ],
     "one": [
       "542814",
@@ -4039,10 +4039,6 @@
       "title:7d7bcd6eb32947f83bf05a916467237901254c7a116f63cf4894affb56810646"
     ],
     "sport5": [
-      "url:e9af4c86e7ad62a7fa257dfdc40b5d3a1c906b709016d298ad8fb503ce47d6e8",
-      "title:e50b5a0728109ee7b178f20b7b3d408e7f3fced35aebaebc2bfc0a7514cf5539",
-      "url:617640970b4ba9a7533e19168e40ee903387d236fc30a30a04e3ffc5f6f0bdf5",
-      "title:c937d2ccb147a032001fa510bbe79ecc2f1543f6b5a5018aa5ca45acbc5e9b35",
       "title:840bebc00fa3f3abd90cdf3c525d036adeb530d6e892e22666a95fe805eec643",
       "title:460fda0932a2896173098f8fe311a7305107d70195cc1045b57269249f21f7e8",
       "title:c95bfc4ec659560bde6e5795adc431e76345a52c7ba2a2236737e67ca303e14b",
@@ -5038,7 +5034,11 @@
       "url:48fde84fc9dbaee89b54fb5dd4a6470e0ba6f6dd1f57ed15a9c1b32887b33c04",
       "title:c66f76caa5436a2bb653bcbfd51dfc96f301db6e316e37672a85c7ce4b5ac089",
       "url:9ec435278e25db946de5dbb36e348f5993260949c4cb7e5433ad1f5feb028e8e",
-      "title:324af3b74c5474aad8bbb594b1b58a8d795e0f652a357c16b69960e0ecc2f612"
+      "title:324af3b74c5474aad8bbb594b1b58a8d795e0f652a357c16b69960e0ecc2f612",
+      "url:86a669957b28afa880b1c81a75b9f3a98a919d94c3e50cd2ab79c43ddd290a02",
+      "title:4266ecf663437f2351f00310b0aa6bbda0d370e55e05258a0c71e5a6af82b574",
+      "url:5f83e5185af0f69ffbece59702bb2a3694a2111e52f99df987e0544bcce0d28b",
+      "title:cda2488f87dc589e8188f05f8000756c8876b1e8fc04a021614854507b2617c0"
     ],
     "one": [
       "url:aeb05bbe3e92d82b57f2cbf44f8a5a9f14894c27c4eebf60dfafc4d7d88512aa",
@@ -8016,10 +8016,6 @@
       "title:7d7bcd6eb32947f83bf05a916467237901254c7a116f63cf4894affb56810646"
     ],
     "sport5": [
-      "url:a9fcead5463d28003b2d99a1beddef2511d82c24d1c9cc8a156bd6d8903032e1",
-      "title:a2d6945b900f2cb7933ee86190b7ff6656b7755af219aed6f24fe31270a68a38",
-      "url:f76e3b14b3848acbce1405757955a47b41ec85ca3d259815e9ae83af4ba4db98",
-      "title:19478a0ee5936444da3f7fc7627455372e952f37479378a1565d775ab7d269dc",
       "url:6ca7068ad9ec5556c8277673f608b3108e84747bc9c43707d50ca33a73593960",
       "title:a914d59b6ecbcd64169638fc6929cae340df77cd08ecaa4e7a26ef2a9513fa9a",
       "url:973652eb29845226e5b41b0b39461e6fdc21f13bf232227e47eda0d0362949f3",
@@ -9015,7 +9011,11 @@
       "url:e17d7b95a2105db20de04b679220bf8a920c5ef34db7fe852a6c41909edf281a",
       "title:e35f4a784dfad9eb99ac404a9aa06e0c5391e32e16633d01cfdb50cf32ebfdc3",
       "url:9ec435278e25db946de5dbb36e348f5993260949c4cb7e5433ad1f5feb028e8e",
-      "title:324af3b74c5474aad8bbb594b1b58a8d795e0f652a357c16b69960e0ecc2f612"
+      "title:324af3b74c5474aad8bbb594b1b58a8d795e0f652a357c16b69960e0ecc2f612",
+      "url:86a669957b28afa880b1c81a75b9f3a98a919d94c3e50cd2ab79c43ddd290a02",
+      "title:4266ecf663437f2351f00310b0aa6bbda0d370e55e05258a0c71e5a6af82b574",
+      "url:5f83e5185af0f69ffbece59702bb2a3694a2111e52f99df987e0544bcce0d28b",
+      "title:cda2488f87dc589e8188f05f8000756c8876b1e8fc04a021614854507b2617c0"
     ],
     "one": [
       "url:409d075c452d73dd21a187533f4509f4ddde6a31afb3c0dda49991e48ea8f58f",
@@ -10396,12 +10396,12 @@
       },
       "guid": "812019e4e170ffea5e4474e5e76893e49e0776826c2b4e2a755085add5398656",
       "published_epoch": null,
-      "attempts": 179,
+      "attempts": 180,
       "feed_order": 0,
       "index": 4,
       "is_retry": false,
       "last_error": "RuntimeError",
-      "retry_after_epoch": 1798802486
+      "retry_after_epoch": 1798803111
     }
   ],
   "feed_health": {
@@ -10442,7 +10442,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 478,
+  "processed_since_retry": 480,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [

@@ -1476,7 +1476,8 @@
       "72782a10139e6340e9addd7aba9357045dec82d3951c4d0dfbe594e4c752d2a4",
       "587695098315bc34bcadf3a053ebc20ecafe283a29d6a2f6b3ef39cdf59fcc4d",
       "894b554faaf6268faa6ab6ec1db77764b50b98fae32df25656645dceedc0d405",
-      "ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c"
+      "ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
+      "533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39"
     ],
     "walla_sport": [
       "103e6eeb86b37e632d11d147366c827093a2ff9ac6f1996a6867fd069816dcc5",
@@ -1950,7 +1951,8 @@
       "72782a10139e6340e9addd7aba9357045dec82d3951c4d0dfbe594e4c752d2a4",
       "587695098315bc34bcadf3a053ebc20ecafe283a29d6a2f6b3ef39cdf59fcc4d",
       "894b554faaf6268faa6ab6ec1db77764b50b98fae32df25656645dceedc0d405",
-      "ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c"
+      "ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
+      "533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39"
     ],
     "ynet_sport": [
       "https://www.ynet.co.il/sport/worldsoccer/article/rksbq11o11xe",
@@ -3153,7 +3155,9 @@
       "url:894b554faaf6268faa6ab6ec1db77764b50b98fae32df25656645dceedc0d405",
       "title:147129c3048fccb68f466163ebf4e9edc2c6c8dd02f505eca4aa5d200835de88",
       "url:ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
-      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72"
+      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72",
+      "url:533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39",
+      "title:08aade7906958930dcbe20172afdab84c0ce260c066d0d4f347348da63cc2a21"
     ],
     "walla_sport": [
       "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796",
@@ -4141,7 +4145,9 @@
       "url:894b554faaf6268faa6ab6ec1db77764b50b98fae32df25656645dceedc0d405",
       "title:147129c3048fccb68f466163ebf4e9edc2c6c8dd02f505eca4aa5d200835de88",
       "url:ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
-      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72"
+      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72",
+      "url:533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39",
+      "title:08aade7906958930dcbe20172afdab84c0ce260c066d0d4f347348da63cc2a21"
     ],
     "sport5": [
       "url:2957aae1577aa07d0eb7ceac8855f5f3ebb7a5adaab4f00cb86cfa6ec1a78792",
@@ -7391,7 +7397,9 @@
       "url:587695098315bc34bcadf3a053ebc20ecafe283a29d6a2f6b3ef39cdf59fcc4d",
       "title:5fb84bad6c9c03378591f662b4ce68f49f3dca988b5d679b736bf968355cf438",
       "url:ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
-      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72"
+      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72",
+      "url:533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39",
+      "title:08aade7906958930dcbe20172afdab84c0ce260c066d0d4f347348da63cc2a21"
     ],
     "walla_sport": [
       "title:67ea13df024d33778f6738992100d2ebf1dfcb09e20a6045021a33d704357796",
@@ -8192,7 +8200,9 @@
       "url:587695098315bc34bcadf3a053ebc20ecafe283a29d6a2f6b3ef39cdf59fcc4d",
       "title:5fb84bad6c9c03378591f662b4ce68f49f3dca988b5d679b736bf968355cf438",
       "url:ac9d28dbc468b2d2ededf9b825df816e0df6b0b7f0c0b2ad505e0735f700411c",
-      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72"
+      "title:3c92e5f6bde34009d0ea9a4e11bd45c0959c61da46b041d4e68ab573fc347a72",
+      "url:533785306b4b4210f70aa871e69600357680a4057500deea53e2fd33a9d51d39",
+      "title:08aade7906958930dcbe20172afdab84c0ce260c066d0d4f347348da63cc2a21"
     ],
     "sport5": [
       "url:2f27ff4d60b95b86456fb865764a07747dfd34c47f77ea28bfd539bdcb5873d4",
@@ -10606,7 +10616,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 25,
+  "processed_since_retry": 27,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -10732,5 +10742,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798818077
+  "last_scan_at": 1798818659
 }

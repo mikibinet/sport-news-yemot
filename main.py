@@ -113,11 +113,15 @@ FEED_ERROR_LOG_INTERVAL = 600
 
 SPEECH_SPEED = 1.3529
 TTS_REQUEST_GAP_SECONDS = 0.6
+PCM_SAMPLE_RATE = 24000
+GTTS_API_MAX_CHARS = 200
+GTTS_CHUNK_MAX_CHARS = 195
+SENTENCE_PAUSE_MS = 200
+COMMA_PAUSE_MS = 100
+WORD_STITCH_MS = 0
 TTS_INITIAL_PAUSE_SECONDS = 300
 TTS_MAX_BACKOFF_SECONDS = 1800
-TTS_CLAUSE_SPLIT_CHARS = 200
 _last_tts_request_at = 0.0
-LINE_PAUSE_SECONDS = 0.35
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -653,17 +657,103 @@ def download_article_task(feed_cfg, entry):
         "text_source": body_source,
     }
 
-def split_text_by_punctuation(text):
+def natural_tts_chunks(text):
+    """KAV-BOT's original gTTS boundary policy, with genuine paragraph breaks."""
+    cleaned = clean_for_tts(text)
     chunks = []
-    for sentence in re.split(r"\n+|(?<=[.!?:])\s+", text):
-        sentence = sentence.strip()
-        # gTTS splits long clauses into requests internally without a sentence pause.
-        if len(sentence) > TTS_CLAUSE_SPLIT_CHARS:
-            clauses = re.split(r"(?<=[,;])\s+", sentence)
-        else:
-            clauses = [sentence]
-        chunks.extend(clause for clause in clauses if re.search(r"[א-תa-zA-Z0-9]", clause))
+    for paragraph in cleaned.splitlines():
+        paragraph = re.sub(r"\s+", " ", paragraph).strip()
+        if not re.search(r"[א-תa-zA-Z0-9]", paragraph):
+            continue
+        while len(paragraph) > GTTS_CHUNK_MAX_CHARS:
+            limit = GTTS_CHUNK_MAX_CHARS
+            window = paragraph[:limit + 1]
+            end = [m.end() for m in re.finditer(r"[.!?](?=\s)", window) if m.end() <= limit]
+            comma = [m.end() for m in re.finditer(r",(?=\s)", window) if m.end() <= limit]
+            if end:
+                cut, boundary = end[-1], "sentence"
+            elif comma:
+                cut, boundary = comma[-1], "comma"
+            else:
+                cut, boundary = window.rfind(" ", 0, limit + 1), "word"
+                if cut <= 0:
+                    cut = limit
+            chunk, paragraph = paragraph[:cut].strip(), paragraph[cut:].lstrip()
+            if re.search(r"[א-תa-zA-Z0-9]", chunk):
+                chunks.append((chunk, boundary))
+        if re.search(r"[א-תa-zA-Z0-9]", paragraph):
+            chunks.append((paragraph, "paragraph"))
+        elif chunks:
+            chunks[-1] = (chunks[-1][0], "paragraph")
+    if chunks:
+        chunks[-1] = (chunks[-1][0], "end")
     return chunks
+
+
+def decode_mp3_to_pcm24k(mp3_path):
+    result = subprocess.run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", mp3_path,
+         "-ar", str(PCM_SAMPLE_RATE), "-ac", "1", "-f", "s16le", "-"],
+        capture_output=True, check=True, timeout=60,
+    )
+    samples = array("h")
+    samples.frombytes(result.stdout)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return samples
+
+
+def trim_pcm_edges(samples, sr=PCM_SAMPLE_RATE, threshold=180, keep_head_ms=18, keep_tail_ms=22):
+    """KAV-BOT original gTTS edge trim; retain quiet consonants and fade 4 ms."""
+    n = len(samples)
+    if not n:
+        return samples
+    win = max(1, int(sr * 0.005))
+    start, end = 0, n
+    for i in range(0, n, win):
+        seg = samples[i:i + win]
+        if max(abs(x) for x in seg) >= threshold:
+            start = max(0, i - int(sr * keep_head_ms / 1000))
+            break
+    for i in range(n, 0, -win):
+        seg = samples[max(0, i - win):i]
+        if max(abs(x) for x in seg) >= threshold:
+            end = min(n, i + int(sr * keep_tail_ms / 1000))
+            break
+    if end <= start:
+        return samples
+    trimmed = array("h", samples[start:end])
+    fade = min(int(sr * 0.004), len(trimmed) // 4)
+    if fade > 1:
+        for k in range(fade):
+            gain = k / fade
+            trimmed[k] = round(trimmed[k] * gain)
+            trimmed[-1-k] = round(trimmed[-1-k] * gain)
+    return trimmed
+
+
+def assemble_natural_pcm(chunks, workdir):
+    combined = array("h")
+    for idx, (text, boundary) in enumerate(chunks):
+        mp3 = os.path.join(workdir, f"speech-{idx}.mp3")
+        with open(mp3, "wb") as handle:
+            handle.write(_fetch_speech_mp3(text))
+        pcm = decode_mp3_to_pcm24k(mp3)
+        if not pcm or max(abs(x) for x in pcm) < 80:
+            raise RuntimeError("Google TTS segment has no usable speech signal")
+        if boundary == "word":
+            pcm = trim_pcm_edges(pcm, keep_head_ms=14, keep_tail_ms=14)
+        else:
+            pcm = trim_pcm_edges(pcm, keep_head_ms=18, keep_tail_ms=22)
+        combined.extend(pcm)
+        if idx < len(chunks) - 1:
+            pause_ms = {"word": WORD_STITCH_MS, "comma": COMMA_PAUSE_MS,
+                        "sentence": SENTENCE_PAUSE_MS, "paragraph": SENTENCE_PAUSE_MS}[boundary]
+            combined.extend([0] * int(PCM_SAMPLE_RATE * pause_ms / 1000))
+    if len(combined) < PCM_SAMPLE_RATE // 10:
+        raise RuntimeError("Combined PCM audio is unexpectedly short")
+    return combined
+
 
 def soften_phone_audio(output_file):
     with wave.open(output_file, "rb") as source:
@@ -703,20 +793,6 @@ def soften_phone_audio(output_file):
         result.setparams(params)
         result.writeframes(samples.tobytes())
 
-def ensure_silence_file(silence_path, duration=LINE_PAUSE_SECONDS):
-    if os.path.exists(silence_path) and os.path.getsize(silence_path) > 0:
-        return
-    try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(duration), "-q:a", "9", "-acodec", "libmp3lame", silence_path],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=20,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("FFmpeg timed out while creating silence file") from exc
-
 class TTSRateLimited(RuntimeError):
     def __init__(self, retry_after):
         super().__init__("Google gTTS returned HTTP 429")
@@ -738,7 +814,8 @@ def _tts_retry_after(response):
 @lru_cache(maxsize=96)
 def _fetch_speech_mp3(text):
     global _last_tts_request_at
-    tts = gTTS(text=text, lang="iw", timeout=(10, 60))
+    tts = gTTS(text=text, lang="iw", timeout=(10, 60), tokenizer_func=lambda s: [s], pre_processor_funcs=[])
+    tts.GOOGLE_TTS_MAX_CHARS = GTTS_API_MAX_CHARS
     stream = iter(tts.stream())
     audio = bytearray()
     while True:
@@ -763,55 +840,53 @@ def _fetch_speech_mp3(text):
 
 
 def generate_structured_audio(text, output_file):
-    chunks = split_text_by_punctuation(clean_for_tts(text))
+    chunks = natural_tts_chunks(text)
     if not chunks:
         logger.warning("  -> No readable text (Hebrew/English) found after cleaning. Skipping.")
         return False
 
-    temp_files = []
-    concat_entries = []
-    silence_file = "temp_line_silence.mp3"
-    ensure_silence_file(silence_file, LINE_PAUSE_SECONDS)
-
-    try:
-        for i, chunk in enumerate(chunks):
-            seg_file = f"temp_seg_{os.getpid()}_{i}.mp3"
-            audio = _fetch_speech_mp3(chunk)
-            temp_files.append(seg_file)
-            with open(seg_file, "wb") as handle:
-                handle.write(audio)
-            concat_entries.append(seg_file)
-            if i < len(chunks) - 1:
-                concat_entries.append(silence_file)
-
-        list_file = f"temp_concat_{os.getpid()}.txt"
-        temp_files.append(list_file)
-        with open(list_file, "w", encoding="utf-8") as f:
-            for entry in concat_entries:
-                abs_path = os.path.abspath(entry).replace("'", "'\\''")
-                f.write(f"file '{abs_path}'\n")
-
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_file,
-                "-filter:a", ("afade=t=in:st=0:d=0.03,apad=pad_dur=0.15,aresample=8000,aformat=sample_fmts=s16,"
+    # Join decoded PCM rather than inserting MP3 silence between every clause.
+    # Preserve original provider, rate-limit policy, speed, and telephone EQ.
+    with tempfile.TemporaryDirectory(prefix="sport-tts-") as workdir:
+        speech_file = os.path.join(workdir, "joined.wav")
+        output_dir = os.path.dirname(os.path.abspath(output_file))
+        # Keep the output temp file on the output filesystem for atomic publish.
+        with tempfile.NamedTemporaryFile(prefix=".sport-tts-", suffix=".wav",
+                                         dir=output_dir, delete=False) as target:
+            temp_output = target.name
+        try:
+            combined = assemble_natural_pcm(chunks, workdir)
+            if sys.byteorder != "little":
+                combined.byteswap()
+            with wave.open(speech_file, "wb") as joined:
+                joined.setnchannels(1)
+                joined.setsampwidth(2)
+                joined.setframerate(PCM_SAMPLE_RATE)
+                joined.writeframes(combined.tobytes())
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-i", speech_file,
+                "-filter:a", ("afade=t=in:st=0:d=0.005,apad=pad_dur=0.15,aresample=8000,aformat=sample_fmts=s16,"
                              "highpass=f=200:p=2,equalizer=f=265:t=q:w=1:g=-4,aformat=sample_fmts=s16,"
                              "afftdn=nr=4:nf=-54:tn=0:gs=5,equalizer=f=320:t=q:w=1.4:g=-1.3,"
-                             "aformat=sample_fmts=s16,atrim=start_sample=200,asetpts=PTS-STARTPTS,"
+                             "aformat=sample_fmts=s16,asetpts=PTS-STARTPTS,"
                              f"apad=pad_len=200,atempo={SPEECH_SPEED},aformat=sample_fmts=s16,"
                              "highpass=f=240:p=2,lowpass=f=3450:p=2,"
                              "agate=threshold=0.0025:ratio=1.8:attack=2:release=90:range=0.35"),
-                "-ar", "8000", "-ac", "1", "-vn", "-c:a", "pcm_s16le", output_file,
-            ],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
-        )
-        soften_phone_audio(output_file)
-        return os.path.exists(output_file) and os.path.getsize(output_file) > 0
-    finally:
-        for tf in temp_files:
-            if os.path.exists(tf):
-                try: os.remove(tf)
-                except Exception: pass
+                    "-ar", "8000", "-ac", "1", "-vn", "-c:a", "pcm_s16le", temp_output,
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
+            )
+            soften_phone_audio(temp_output)
+            with wave.open(temp_output, "rb") as verified:
+                if verified.getnframes() <= 0 or verified.getframerate() != 8000 or verified.getnchannels() != 1 or verified.getsampwidth() != 2:
+                    raise RuntimeError("Invalid phone narration WAV")
+            os.replace(temp_output, output_file)
+            return True
+        finally:
+            if os.path.exists(temp_output):
+                os.remove(temp_output)
+
 
 def _yemot_path_parts(path):
     if not isinstance(path, str):

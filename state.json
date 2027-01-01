@@ -2165,7 +2165,8 @@
       "https://www.ynet.co.il/sport/article/one543377",
       "https://www.ynet.co.il/sport/article/skwhvxbmmg",
       "https://www.ynet.co.il/sport/article/one543374",
-      "https://www.ynet.co.il/sport/worldsoccer/article/sy1qdvmfxe"
+      "https://www.ynet.co.il/sport/worldsoccer/article/sy1qdvmfxe",
+      "https://www.ynet.co.il/sport/article/bjl5wpqfql"
     ]
   },
   "feed_article_keys": {
@@ -6593,7 +6594,9 @@
       "url:88451fee5c89aeb418dce5db38c01e8cd4c6c831a4bb4993ab9d9d173af01ac9",
       "title:295117af4e928d48cbb6bdc4a003a6e92008e63412a7f57c2948eb0f5fd32331",
       "url:5ee776f49d96ddfaf9a9e3ee317669aba3b5cf46b9cf86cc8fcf34ce3a54c5a9",
-      "title:aea1a62b0bf8fa0b85e1fe006498746fa644cf594d873dcc2aae549006a578aa"
+      "title:aea1a62b0bf8fa0b85e1fe006498746fa644cf594d873dcc2aae549006a578aa",
+      "url:43f98b36f5a16330100db3dd7bc5b1574e1b0f5da1b4480133848782e4445887",
+      "title:c57727f3de71d7cdb1cdb281e250fc4757ab5e11337fb09e5653a827b52695bd"
     ]
   },
   "manual_article_keys": {},
@@ -10564,7 +10567,9 @@
       "url:88451fee5c89aeb418dce5db38c01e8cd4c6c831a4bb4993ab9d9d173af01ac9",
       "title:295117af4e928d48cbb6bdc4a003a6e92008e63412a7f57c2948eb0f5fd32331",
       "url:5ee776f49d96ddfaf9a9e3ee317669aba3b5cf46b9cf86cc8fcf34ce3a54c5a9",
-      "title:aea1a62b0bf8fa0b85e1fe006498746fa644cf594d873dcc2aae549006a578aa"
+      "title:aea1a62b0bf8fa0b85e1fe006498746fa644cf594d873dcc2aae549006a578aa",
+      "url:43f98b36f5a16330100db3dd7bc5b1574e1b0f5da1b4480133848782e4445887",
+      "title:c57727f3de71d7cdb1cdb281e250fc4757ab5e11337fb09e5653a827b52695bd"
     ]
   },
   "bootstrap_revision": "20cac8807d7a1d685c8437996699e85c2d0d5947344afeb0e89f9bb563acba51",
@@ -10616,7 +10621,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 28,
+  "processed_since_retry": 29,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -10742,5 +10747,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798819263
+  "last_scan_at": 1798819859
 }

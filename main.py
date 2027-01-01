@@ -530,8 +530,8 @@ def _clean_html_text(value):
 
 def _article_paragraph_text(node):
     paragraphs = (
-        paragraph.get_text(" ", strip=True) for paragraph in node.find_all("p")
-        if paragraph.find_parent(["aside", "figure", "footer", "header", "nav"]) is None
+        paragraph.get_text(" ", strip=True) for paragraph in node.find_all(["p","h2","h3","blockquote"])
+        if paragraph.find_parent(["aside", "figure", "footer", "header", "nav","p","h2","h3","blockquote"]) is None
     )
     return "\n".join(text for text in paragraphs if text)
 
@@ -818,6 +818,8 @@ def _fetch_speech_mp3(text):
     tts.GOOGLE_TTS_MAX_CHARS = GTTS_API_MAX_CHARS
     stream = iter(tts.stream())
     audio = bytearray()
+    expected=len(tts.get_bodies())
+    received=0
     while True:
         remaining = _last_tts_request_at + TTS_REQUEST_GAP_SECONDS - time.monotonic()
         if remaining > 0:
@@ -833,7 +835,10 @@ def _fetch_speech_mp3(text):
                 raise TTSRateLimited(_tts_retry_after(response)) from exc
             raise
         _last_tts_request_at = time.monotonic()
+        received+=1
         audio.extend(chunk)
+    if received!=expected:
+        raise RuntimeError("Google gTTS returned incomplete audio")
     if not audio:
         raise RuntimeError("Google gTTS returned no audio data")
     return bytes(audio)
@@ -1509,12 +1514,13 @@ def article_identity_keys(title, url):
     return keys
 
 
-def reset_bootstrap_on_update(state, revision):
+def reset_bootstrap_on_update(state, revision, preserve=False):
     if state.get("bootstrap_revision") != revision:
         state["bootstrap_revision"] = revision
-        state["bootstrapped_feeds"] = []
-        state["bootstrap_complete"] = False
-        logger.info("New code/feed revision: one initial article per available source.")
+        if not preserve:
+            state["bootstrapped_feeds"] = []
+            state["bootstrap_complete"] = False
+        logger.info("New code/feed revision: existing source checkpoints %s.", "preserved" if preserve else "reset")
 
 
 def update_revision():
@@ -1694,6 +1700,7 @@ def make_queue_item(feed_cfg, normalized):
         "guid": normalized["guid"],
         "published_epoch": normalized.get("published_epoch"),
         "attempts": 0,
+        "detected_epoch": int(time.time()),
     }
 
 
@@ -1769,12 +1776,17 @@ def scheduled_priority(item):
     return (epoch is not None, epoch or 0, -item.get("index", 0))
 
 
-def trim_scheduled_pending(queue):
+def trim_scheduled_pending(queue, state=None):
     """Keep a bounded backlog; the 15-item run cap must not discard normal pending work."""
     if len(queue) <= SCHEDULED_PENDING_LIMIT:
         return 0
     queue.sort(key=scheduled_priority, reverse=True)
     dropped = len(queue) - SCHEDULED_PENDING_LIMIT
+    if state is not None:
+        ledger=state.setdefault("scheduled_deferred",[])
+        now=int(time.time())
+        ledger.extend(dict(item,deferred_epoch=now,deferred_reason="queue-cap") for item in queue[SCHEDULED_PENDING_LIMIT:])
+        state["scheduled_deferred"]=ledger[-150:]
     del queue[SCHEDULED_PENDING_LIMIT:]
     logger.warning("Scheduled backlog safety trim: discarded %d oldest waiting articles.", dropped)
     return dropped
@@ -1787,10 +1799,10 @@ def scheduled_next_index(queue, per_feed):
     return max(eligible or range(len(queue)), key=lambda i: scheduled_priority(queue[i]))
 
 
-def recent_unuploaded_entry(item, now):
+def recent_unuploaded_entry(item, now, lookback=ARTICLE_LOOKBACK_SECONDS):
     """A known publication time must fall within the 35-minute recovery window."""
     published = item.get("published_epoch")
-    return published is not None and now - ARTICLE_LOOKBACK_SECONDS <= published <= now + 120
+    return published is not None and now - lookback <= published <= now + 120
 
 
 def scheduled_terminal_seen(state, name, title, link):
@@ -1823,12 +1835,19 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
     new_counts = {}
     duplicate_counts = {"feed_identity": 0, "manual": 0}
     now = int(time.time())
+    gaps = state.setdefault("source_gap_since", {})
+    if once and now-state.get("last_scan_at", now)>ARTICLE_LOOKBACK_SECONDS:
+        for name in bootstrapped:
+            gaps.setdefault(name,state["last_scan_at"])
 
     for feed_order, feed_cfg in enumerate(feed_configs):
         name = feed_cfg["name"]
         snapshot = snapshot_by_name.get(name)
         if not snapshot or not snapshot.get("ok"):
+            if once: gaps.setdefault(name,now)
             continue
+        lookback = min(150*60, ARTICLE_LOOKBACK_SECONDS+max(0,now-gaps[name])) if once and name in gaps else ARTICLE_LOOKBACK_SECONDS
+        gaps.pop(name,None)
 
         entries = []
         for item in snapshot.get("entries", []):
@@ -1898,7 +1917,7 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
             link = item["entry"].get("link", "")
             if guid in seen_this_scan:
                 continue
-            recovery = once and recent_unuploaded_entry(item, now)
+            recovery = once and recent_unuploaded_entry(item, now,lookback)
             if once and item.get("published_epoch") is not None and not recovery:
                 continue
             if once and (guid in pending_guids or pending_keys.intersection(article_identity_keys(title, link))
@@ -1937,6 +1956,7 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
         if new_for_feed:
             new_counts[name] = new_for_feed
 
+    if once: state["last_scan_at"]=now
     state["bootstrapped_feeds"] = sorted(bootstrapped)
     configured_names = {cfg["name"] for cfg in feed_configs}
     state["bootstrap_complete"] = configured_names.issubset(bootstrapped)
@@ -1944,7 +1964,7 @@ def scan_and_enqueue(state, snapshots, feed_configs, once=False):
     candidates.sort(key=sort_candidate_key)
     queue = state.setdefault("queue", [])
     queue.extend(candidates)
-    dropped_count = trim_waiting_queue(queue) if not once else trim_scheduled_pending(queue)
+    dropped_count = trim_waiting_queue(queue) if not once else trim_scheduled_pending(queue,state)
 
     return {
         "added": len(candidates),
@@ -2063,6 +2083,9 @@ def process_queued_article(item):
         logger.info("  [%s] Skipped %s", display_name, exc)
         return "filtered"
     if not article:
+        if re.search(r"\bחידון(?:\s+מיוחד)?\s*[.!?]?$", entry.get("title","")):
+            logger.info("Interactive quiz without full article: filtered [%s]",display_name)
+            return "filtered"
         raise RuntimeError("Could not extract a full article (fetch returned empty text)")
 
     logger.info(f"  Downloaded: [{display_name}] ({len(article['text'])} chars)")
@@ -2134,7 +2157,7 @@ async def scanner_loop(state, state_lock, feed_configs, once=False):
         await asyncio.sleep(delay)
 
 
-async def choose_next_work(state, state_lock, per_feed=None):
+async def choose_next_work(state, state_lock, per_feed=None, remaining=MAX_QUEUE_SIZE):
     """FIFO רגיל; ניסיונות חוזרים משתלבים בתור באופן הוגן ולא תוקעים כתבות חדשות."""
     async with state_lock:
         now = int(time.time())
@@ -2161,7 +2184,22 @@ async def choose_next_work(state, state_lock, per_feed=None):
         )
 
         is_retry = False
-        if select_retry:
+        if per_feed is not None and (queue or due_indices):
+            def name(p): return p[1].get("feed_cfg",{}).get("name","")
+            pool=[("queue",x) for x in queue]+[("retry",retry_queue[i]) for i in due_indices]
+            virtual=dict(per_feed); selected=[]
+            while pool and len(selected)<remaining:
+                preferred=[p for p in pool if virtual.get(name(p),0)<QUEUE_KEEP_AFTER_TRIM]
+                p=max(preferred or pool,key=lambda p:scheduled_priority(p[1]))
+                selected.append(p); pool.remove(p); virtual[name(p)]=virtual.get(name(p),0)+1
+            if not selected: return None,len(queue),False
+            route=name(selected[0])
+            k,item=min((p for p in selected if name(p)==route),key=lambda p:scheduled_priority(p[1]))
+            is_retry=k=="retry"
+            (retry_queue if is_retry else queue).remove(item)
+            item.pop("retry_after_epoch",None)
+            item["is_retry"]=is_retry
+        elif select_retry:
             item = retry_queue.pop(due_index)
             item.pop("retry_after_epoch", None)
             is_retry = True
@@ -2202,7 +2240,7 @@ async def worker_loop(state, state_lock, once=False, deadline=None):
                 logger.info("Batch budget reached; pending work saved for the next run.")
                 return
             await asyncio.to_thread(_sports_nightly_if_due)
-            item, waiting, is_retry = await choose_next_work(state, state_lock, per_feed)
+            item, waiting, is_retry = await choose_next_work(state, state_lock, per_feed, MAX_QUEUE_SIZE-attempted)
             if item is None:
                 if once:
                     return
@@ -2327,7 +2365,7 @@ async def main_loop(once=False):
     if not isinstance(state.get("uploaded_article_keys"), dict):
         # During the initial migration the existing feed keys are the confirmed Render upload titles.
         state["uploaded_article_keys"] = copy.deepcopy(state["feed_article_keys"]) if not state.get("bootstrapped_feeds") else {}
-    reset_bootstrap_on_update(state, update_revision())
+    reset_bootstrap_on_update(state, update_revision(), preserve=once)
     if not isinstance(state.get("queue"), list):
         logger.warning("Saved queue was invalid; starting with an empty queue.")
         state["queue"] = []
@@ -2373,7 +2411,21 @@ async def main_loop(once=False):
                 f"{manual_sync['removed_pending']} pending duplicate(s) removed."
             )
         if once:
-            trim_scheduled_pending(state["queue"])
+            now=int(time.time())
+            deferred=state.setdefault("scheduled_deferred",[])
+            for key in ("queue","retry_queue"):
+                active=[]
+                for item in state[key]:
+                    detected=item.get("detected_epoch") or item.get("published_epoch") or now
+                    item.setdefault("detected_epoch",detected)
+                    if now-detected>150*60:
+                        deferred.append(dict(item,deferred_epoch=now,deferred_reason="pending-expired"))
+                        logger.warning("Deferred stale %s: %s",key,item.get("entry",{}).get("title","")[:80])
+                    else:
+                        active.append(item)
+                state[key]=active
+            state["scheduled_deferred"]=deferred[-150:]
+            trim_scheduled_pending(state["queue"],state)
         else:
             trim_waiting_queue(state["queue"])
         save_json(STATE_FILE, state)

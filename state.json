@@ -2219,7 +2219,8 @@
       "https://www.ynet.co.il/sport/worldsoccer/article/bjcnkkrfmx",
       "https://www.ynet.co.il/sport/israelisoccer/article/syxjbphgmx",
       "https://www.ynet.co.il/sport/article/hjsco6qg7l",
-      "https://www.ynet.co.il/sport/worldsoccer/article/byr00r2mfxe"
+      "https://www.ynet.co.il/sport/worldsoccer/article/byr00r2mfxe",
+      "https://www.ynet.co.il/sport/article/one543429"
     ]
   },
   "feed_article_keys": {
@@ -6691,7 +6692,9 @@
       "url:4e7805f1ce027848a13ee43e852f56aa9c031c94a6e49c1d478f30146ddb2d7d",
       "title:ca2e9d32d5934f58d8a7f5b69b0417118f30ad0e71be511c5a9911a3273b4a92",
       "url:c1467dfa6ebe48ea9bd11ca1a5461bdffd681ee58008bda6a122250d57c1d771",
-      "title:4e42ff1d8bfe115b264952f17b29caaaefeaadd63dd456336c0bdb32f1813107"
+      "title:4e42ff1d8bfe115b264952f17b29caaaefeaadd63dd456336c0bdb32f1813107",
+      "url:28f4f6b058e7d4254e4df6fc4f5716c6e85f482d7d9d95a2ef70949ed7b9dd99",
+      "title:ce8d5ba43be57fc66138edc4058b864ae06f1c521c9d46d017d004c73291d5af"
     ]
   },
   "manual_article_keys": {},
@@ -10770,7 +10773,9 @@
       "url:c1467dfa6ebe48ea9bd11ca1a5461bdffd681ee58008bda6a122250d57c1d771",
       "title:4e42ff1d8bfe115b264952f17b29caaaefeaadd63dd456336c0bdb32f1813107",
       "url:4e7805f1ce027848a13ee43e852f56aa9c031c94a6e49c1d478f30146ddb2d7d",
-      "title:ca2e9d32d5934f58d8a7f5b69b0417118f30ad0e71be511c5a9911a3273b4a92"
+      "title:ca2e9d32d5934f58d8a7f5b69b0417118f30ad0e71be511c5a9911a3273b4a92",
+      "url:28f4f6b058e7d4254e4df6fc4f5716c6e85f482d7d9d95a2ef70949ed7b9dd99",
+      "title:ce8d5ba43be57fc66138edc4058b864ae06f1c521c9d46d017d004c73291d5af"
     ]
   },
   "bootstrap_revision": "20cac8807d7a1d685c8437996699e85c2d0d5947344afeb0e89f9bb563acba51",
@@ -10822,7 +10827,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 121,
+  "processed_since_retry": 122,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -10948,5 +10953,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798869059
+  "last_scan_at": 1798869671
 }

@@ -2208,7 +2208,8 @@
       "https://www.ynet.co.il/sport/worldbasketball/article/hjznbdsg7x",
       "https://www.ynet.co.il/sport/article/one543416",
       "https://www.ynet.co.il/sport/worldsoccer/article/hkdcy00bg7l",
-      "https://www.ynet.co.il/sport/worldsoccer/article/bjcnkkrfmx"
+      "https://www.ynet.co.il/sport/worldsoccer/article/bjcnkkrfmx",
+      "https://www.ynet.co.il/sport/israelisoccer/article/syxjbphgmx"
     ]
   },
   "feed_article_keys": {
@@ -6674,7 +6675,9 @@
       "url:895a7ade4ed2c9e9f2071184e2fb6cdd290e4d5b62fda83fbe0e74436e739a72",
       "title:a587b055a24580a930a65c8822db2c38a6fad76c87a871d7929290ff7218e8e1",
       "url:20eebfd17320dc6189ab02de66f76e8d05c2dba6fe42466c0fd7b031ac71ccce",
-      "title:c463600d5c1b98eae087c3960787cbc8768bbf3302f9c7dd521163aff748019c"
+      "title:c463600d5c1b98eae087c3960787cbc8768bbf3302f9c7dd521163aff748019c",
+      "url:fb38c2e25f82a1f0d41d8133810ee9d9ebaa23561e656d354f55c7182591f8e1",
+      "title:b2afe08668f6a1dbf959a6fea7d262d0d71c17492483843ae4c0bba5ad30c899"
     ]
   },
   "manual_article_keys": {},
@@ -10731,7 +10734,9 @@
       "url:f0527fbf1909045a9efeeed5db9823c5ba799f47fbaebc75d142f5b3fd988e1d",
       "title:8e2b2ed5b0cdff4feaae5c25942aa1f7e241bfb818aaeccd9d8e583314ba9bd4",
       "url:20eebfd17320dc6189ab02de66f76e8d05c2dba6fe42466c0fd7b031ac71ccce",
-      "title:c463600d5c1b98eae087c3960787cbc8768bbf3302f9c7dd521163aff748019c"
+      "title:c463600d5c1b98eae087c3960787cbc8768bbf3302f9c7dd521163aff748019c",
+      "url:fb38c2e25f82a1f0d41d8133810ee9d9ebaa23561e656d354f55c7182591f8e1",
+      "title:b2afe08668f6a1dbf959a6fea7d262d0d71c17492483843ae4c0bba5ad30c899"
     ]
   },
   "bootstrap_revision": "20cac8807d7a1d685c8437996699e85c2d0d5947344afeb0e89f9bb563acba51",
@@ -10783,7 +10788,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 99,
+  "processed_since_retry": 100,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -10909,5 +10914,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798849860
+  "last_scan_at": 1798850460
 }

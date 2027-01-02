@@ -2240,7 +2240,8 @@
       "https://www.ynet.co.il/sport/article/one543439",
       "https://www.ynet.co.il/sport/israelisoccer/article/b1d6k5lfxl",
       "https://livegame.ynet.co.il/games/543438",
-      "https://www.ynet.co.il/sport/worldsoccer/article/bj52gj8fxe"
+      "https://www.ynet.co.il/sport/worldsoccer/article/bj52gj8fxe",
+      "https://www.ynet.co.il/sport/article/h1qlfhlf7x"
     ]
   },
   "feed_article_keys": {
@@ -6734,7 +6735,9 @@
       "url:fff512be85f55bdc8b8b566f25bd19ad72168349aa6ab542d2e7eef9da723b92",
       "title:b55f8d17d0e8ce2c2ee3c73107a7d58a50737de8d2a7aa0ade02552af21be2ae",
       "url:c2ef5dc86af6a960657f5c82e790c33c39b691506bd94c559c3fc4986702cb08",
-      "title:08c587a7c609b938bad77d0d626d6f8ed69a9ad641efae3d9dc44be6841a9aac"
+      "title:08c587a7c609b938bad77d0d626d6f8ed69a9ad641efae3d9dc44be6841a9aac",
+      "url:bed3472385a176c05e03995685e4dcc3c72a5730240c2d7d00368ac0fb024f0c",
+      "title:befc580f85327965ead1400ce5fce0cc7d3962b1d41590bd4fcf318a1eb8d7d7"
     ]
   },
   "manual_article_keys": {},
@@ -10971,7 +10974,9 @@
       "url:fff512be85f55bdc8b8b566f25bd19ad72168349aa6ab542d2e7eef9da723b92",
       "title:b55f8d17d0e8ce2c2ee3c73107a7d58a50737de8d2a7aa0ade02552af21be2ae",
       "url:c2ef5dc86af6a960657f5c82e790c33c39b691506bd94c559c3fc4986702cb08",
-      "title:08c587a7c609b938bad77d0d626d6f8ed69a9ad641efae3d9dc44be6841a9aac"
+      "title:08c587a7c609b938bad77d0d626d6f8ed69a9ad641efae3d9dc44be6841a9aac",
+      "url:bed3472385a176c05e03995685e4dcc3c72a5730240c2d7d00368ac0fb024f0c",
+      "title:befc580f85327965ead1400ce5fce0cc7d3962b1d41590bd4fcf318a1eb8d7d7"
     ]
   },
   "bootstrap_revision": "20cac8807d7a1d685c8437996699e85c2d0d5947344afeb0e89f9bb563acba51",
@@ -11023,7 +11028,7 @@
       "source_type": "rss"
     }
   },
-  "processed_since_retry": 285,
+  "processed_since_retry": 286,
   "in_flight": null,
   "scheduled_terminal_keys": {
     "sport": [
@@ -11151,5 +11156,5 @@
   },
   "scheduled_deferred": [],
   "source_gap_since": {},
-  "last_scan_at": 1798908059
+  "last_scan_at": 1798908658
 }
